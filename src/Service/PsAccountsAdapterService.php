@@ -47,7 +47,7 @@ class PsAccountsAdapterService
     private $errorHandler;
 
     /**
-     * @var false|\ModuleCore
+     * @var false|\ModuleCore|null
      */
     private $psAccountModule;
 
@@ -55,7 +55,18 @@ class PsAccountsAdapterService
     {
         $this->moduleHelper = $moduleHelper;
         $this->errorHandler = $errorHandler;
-        $this->psAccountModule = $this->moduleHelper->getInstanceByName('ps_accounts');
+    }
+
+    /**
+     * @return false|\ModuleCore
+     */
+    private function getPsAccountModule()
+    {
+        if ($this->psAccountModule === null) {
+            $this->psAccountModule = $this->moduleHelper->getInstanceByName('ps_accounts');
+        }
+
+        return $this->psAccountModule;
     }
 
     /**
@@ -69,7 +80,7 @@ class PsAccountsAdapterService
             return false;
         }
 
-        return $this->psAccountModule;
+        return $this->getPsAccountModule();
     }
 
     /**
@@ -84,7 +95,7 @@ class PsAccountsAdapterService
         }
 
         try {
-            return $this->psAccountModule->getService('PrestaShop\Module\PsAccounts\Service\PsAccountsService');
+            return $this->getPsAccountModule()->getService('PrestaShop\Module\PsAccounts\Service\PsAccountsService');
         } catch (\Exception $e) {
             $this->errorHandler->handle(
                 new \PrestaShopException('Failed to load PsAccountsService', 0, $e),
@@ -129,7 +140,7 @@ class PsAccountsAdapterService
             return '';
         }
 
-        if ($this->psAccountModule == false) {
+        if ($this->getPsAccountModule() == false) {
             return '';
         }
 
@@ -139,7 +150,7 @@ class PsAccountsAdapterService
         }
 
         try {
-            if (version_compare($this->psAccountModule->version, '7.1.1', '>=')) {
+            if (version_compare($this->getPsAccountModule()->version, '7.1.1', '>=')) {
                 return $this->getAccountService()->getShopToken();
             } else {
                 return $this->getAccountService()->getOrRefreshToken();

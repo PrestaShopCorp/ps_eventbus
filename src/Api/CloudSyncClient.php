@@ -61,6 +61,16 @@ class CloudSyncClient
     private $module;
 
     /**
+     * @var PsAccountsAdapterService
+     */
+    private $psAccountsAdapterService;
+
+    /**
+     * @var bool
+     */
+    private $credentialsLoaded = false;
+
+    /**
      * Accounts JSON Web token
      *
      * @var string
@@ -98,15 +108,11 @@ class CloudSyncClient
         PsAccountsAdapterService $psAccountsAdapterService
     ) {
         $this->module = $module;
-        $this->jwt = $psAccountsAdapterService->getShopToken();
-        $this->shopId = $psAccountsAdapterService->getShopUuid();
+        $this->psAccountsAdapterService = $psAccountsAdapterService;
 
         $this->collectorApiUrl = $collectorApiUrl;
         $this->liveSyncApiUrl = $liveSyncApiUrl;
         $this->syncApiUrl = $syncApiUrl;
-
-        $this->client = HttpClient::getInstance();
-        $this->client->setTimeout(3);
     }
 
     /**
@@ -121,6 +127,7 @@ class CloudSyncClient
      */
     public function upload($jobId, $data, $startTime, $fullSyncRequested = null)
     {
+        $this->loadCredentials();
         $this->client->setTimeout($this->getRemainingTime($startTime));
 
         $url = $this->collectorApiUrl . '/upload/' . $jobId;
@@ -156,6 +163,8 @@ class CloudSyncClient
         // shop content send to the API must be in kebab-case
         $kebabCasedShopContent = str_replace('_', '-', $shopContent);
 
+        $this->loadCredentials();
+
         $request = $this->client->post(
             $this->liveSyncApiUrl . '/notify/' . $this->shopId,
             [
@@ -184,6 +193,7 @@ class CloudSyncClient
      */
     public function validateJobId($jobId)
     {
+        $this->loadCredentials();
         $request = $this->client->get(
             $this->syncApiUrl . '/job/' . $jobId,
             [
@@ -197,6 +207,26 @@ class CloudSyncClient
             'status' => substr((string) $request->getHttpStatus(), 0, 1) === '2',
             'httpCode' => $request->getHttpStatus(),
         ];
+    }
+
+    /**
+     * Most processes that build this client never call CloudSync: the Accounts credentials are only read on the
+     * first call. The shared HTTP client is set up afterwards, because reporting a failure to read them resets it.
+     *
+     * @return void
+     */
+    private function loadCredentials()
+    {
+        if ($this->credentialsLoaded) {
+            return;
+        }
+
+        $this->jwt = $this->psAccountsAdapterService->getShopToken();
+        $this->shopId = $this->psAccountsAdapterService->getShopUuid();
+
+        $this->client = HttpClient::getInstance();
+        $this->client->setTimeout(3);
+        $this->credentialsLoaded = true;
     }
 
     /**

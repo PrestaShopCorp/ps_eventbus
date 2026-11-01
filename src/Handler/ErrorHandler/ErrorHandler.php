@@ -47,8 +47,8 @@ class ErrorHandler
     /** @var string */
     private $sentryEnv;
 
-    /** @var array<mixed> */
-    private $tags = [];
+    /** @var array<mixed>|null */
+    private $tags;
 
     /** @var bool */
     private static $reportFailureLogged = false;
@@ -79,7 +79,19 @@ class ErrorHandler
             $this->sentryKey = $parts['user'];
             $this->sentryUrl = sprintf('https://%s/api/%s/store/', $parts['host'], $projectId);
             $this->sentryEnv = $sentryEnv;
+        } catch (\Exception $e) {
+            $this->sentryUrl = null;
+        }
+    }
 
+    /**
+     * Built on the first report: most processes never report an error, and the tags load ps_accounts.
+     *
+     * @return array<mixed>
+     */
+    private function getTags()
+    {
+        if ($this->tags === null) {
             $accountsModule = \Module::getInstanceByName('ps_accounts');
             $eventbusModule = \Module::getInstanceByName('ps_eventbus');
 
@@ -102,9 +114,9 @@ class ErrorHandler
                 'ps_eventbus_is_enabled' => \Module::isEnabled('ps_eventbus'),
                 'ps_eventbus_is_installed' => \Module::isInstalled('ps_eventbus'),
             ];
-        } catch (\Exception $e) {
-            $this->sentryUrl = null;
         }
+
+        return $this->tags;
     }
 
     /**
@@ -180,6 +192,7 @@ class ErrorHandler
      */
     private function sendToSentry(\Throwable $exception)
     {
+        $tags = $this->getTags();
         $level = $this->mapExceptionToCategory($exception);
         $configurationPsShopEmail = \Configuration::get('PS_SHOP_EMAIL');
 
@@ -194,9 +207,9 @@ class ErrorHandler
             'logger' => 'ps_eventbus',
             'platform' => 'php',
             'environment' => $this->sentryEnv,
-            'tags' => array_merge($this->tags, $exceptionTags),
+            'tags' => array_merge($tags, $exceptionTags),
             'user' => [
-                'id' => $this->tags['shop_id'] ? $this->tags['shop_id'] : null,
+                'id' => $tags['shop_id'] ? $tags['shop_id'] : null,
                 'email' => $configurationPsShopEmail,
             ],
             'exception' => [
