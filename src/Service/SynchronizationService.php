@@ -256,29 +256,23 @@ class SynchronizationService
         }
 
         /*
-         * Once in INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD calls, count the outbox entries of the first shop content.
-         * Above INCREMENTAL_SYNC_MAX_TABLE_SIZE, purge them and reset the full sync of that content for the current
-         * shop and default language, so the event is not recorded for that pair. It is still recorded for the rest.
+         * Once in INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD calls, check the outbox size of each shop content, per language
+         * of the current shop: CloudSync reads it per (content, shop, language). The outbox of a pair above
+         * INCREMENTAL_SYNC_MAX_TABLE_SIZE is purged and its full sync reset, so the event is not recorded for that
+         * pair. The other pairs are left alone.
          */
         if ($this->shouldCheckOutboxSize()) {
-            foreach ($contentTypesWithIds as $contentType => $contentIds) {
-                $count = $this->incrementalSyncRepository->getIncrementalSyncObjectCountByType($contentType);
+            foreach (array_keys($contentTypesWithIds) as $contentType) {
+                $oversizedLangIsos = $this->incrementalSyncRepository->getLangIsosOverSize(
+                    $contentType,
+                    Config::INCREMENTAL_SYNC_MAX_TABLE_SIZE
+                );
 
-                if ($count > Config::INCREMENTAL_SYNC_MAX_TABLE_SIZE) {
-                    $hasDeleted = $this->incrementalSyncRepository->removeIncrementaSyncObjectByType($contentType);
-
-                    if ($hasDeleted) {
-                        $this->syncRepository->upsertTypeSync(
-                            $contentType,
-                            null,
-                            $createdAt,
-                            false,
-                            $this->languagesService->getDefaultLanguageIsoCode()
-                        );
+                foreach ($oversizedLangIsos as $langIso) {
+                    if ($this->incrementalSyncRepository->removeIncrementalSyncObjectsByTypeAndLang($contentType, $langIso)) {
+                        $this->syncRepository->upsertTypeSync($contentType, null, $createdAt, false, $langIso);
                     }
                 }
-
-                break;
             }
         }
 

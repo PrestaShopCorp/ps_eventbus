@@ -122,7 +122,7 @@ class ApiShopContentService
                 if ($typeSync) {
                     /** @var IncrementalSyncRepository $incrementalSyncRepository */
                     $incrementalSyncRepository = $this->module->getService(IncrementalSyncRepository::class);
-                    $incrementalSyncRepository->removeIncrementaSyncObjectByType($shopContent);
+                    $incrementalSyncRepository->removeIncrementalSyncObjectsByTypeAndLang($shopContent, $langIso);
                 }
 
                 $this->syncRepository->upsertTypeSync(

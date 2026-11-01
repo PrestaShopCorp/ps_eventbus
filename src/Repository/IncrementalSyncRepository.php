@@ -190,30 +190,43 @@ class IncrementalSyncRepository extends AbstractRepository
     }
 
     /**
-     * @param string $type
+     * Languages of the current shop whose outbox holds more than $maxSize entries of the type.
      *
-     * @return int
+     * @param string $type
+     * @param int $maxSize
+     *
+     * @return string[]
+     *
+     * @throws \PrestaShopDatabaseException
      */
-    public function getIncrementalSyncObjectCountByType($type)
+    public function getLangIsosOverSize($type, $maxSize)
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'eis');
 
-        $this->query->where('eis.type = "' . psql($type) . '"');
-        $this->query->select('COUNT(eis.type) as count');
+        $this->query
+            ->select('eis.lang_iso')
+            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where('eis.type = "' . pSQL($type) . '"')
+            ->groupBy('eis.lang_iso')
+            ->having('COUNT(eis.id_object) > ' . (int) $maxSize)
+        ;
 
-        return (int) $this->db->getValue($this->query);
+        return array_column($this->runQuery(true), 'lang_iso');
     }
 
     /**
      * @param string $type
+     * @param string $langIso
      *
      * @return bool
      */
-    public function removeIncrementaSyncObjectByType($type)
+    public function removeIncrementalSyncObjectsByTypeAndLang($type, $langIso)
     {
         return $this->db->delete(
             self::TABLE_NAME,
-            'type = "' . pSQL($type) . '"'
+            'type = "' . pSQL($type) . '"
+            AND id_shop = ' . parent::getShopContext()->id . '
+            AND lang_iso = "' . pSQL($langIso) . '"'
         );
     }
 }
