@@ -57,10 +57,9 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
         }
 
         $this->generateMinimalQuery(self::TABLE_NAME, 'p');
+        $this->joinShopAndLang($langId);
 
         $this->query
-            ->innerJoin('product_shop', 'ps', 'ps.id_product = p.id_product AND ps.id_shop = ' . parent::getShopContext()->id)
-            ->innerJoin('product_lang', 'pl', 'pl.id_product = ps.id_product AND pl.id_shop = ps.id_shop AND pl.id_lang = ' . $langId)
             ->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop')
             ->leftJoin('product_attribute', 'pa', 'pas.id_product_attribute = pa.id_product_attribute')
             ->leftJoin('category_lang', 'cl', 'ps.id_category_default = cl.id_category AND ps.id_shop = cl.id_shop AND cl.id_lang = ' . $langId)
@@ -159,7 +158,17 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
      */
     public function retrieveContentsForFull($lastSeekKey, $limit, $langIso)
     {
+        // Two-step pagination, as in OrderRepository: the page query otherwise joins and sorts every remaining
+        // row before applying its LIMIT.
+        $productIds = $this->getFullSyncPageProductIds($lastSeekKey, (int) $limit, $langIso);
+
+        if (empty($productIds)) {
+            return [];
+        }
+
         $this->generateFullQuery($langIso, true);
+
+        $this->query->where('p.id_product IN (' . implode(',', $productIds) . ')');
 
         if ($lastSeekKey !== null) {
             list($lastA, $lastB) = $this->decodeCompositeSeekKey($lastSeekKey);
@@ -175,6 +184,61 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
         $this->query->limit((int) $limit);
 
         return $this->runQuery();
+    }
+
+    /**
+     * Inner joins deciding which products the full query covers. getFullSyncPageProductIds() relies on them being
+     * the only ones: a join or a filter that drops products belongs here, not in generateFullQuery().
+     *
+     * @param int $langId
+     *
+     * @return void
+     */
+    private function joinShopAndLang($langId)
+    {
+        $this->query
+            ->innerJoin('product_shop', 'ps', 'ps.id_product = p.id_product AND ps.id_shop = ' . (int) parent::getShopContext()->id)
+            ->innerJoin('product_lang', 'pl', 'pl.id_product = ps.id_product AND pl.id_shop = ps.id_shop AND pl.id_lang = ' . (int) $langId)
+        ;
+    }
+
+    /**
+     * Products holding the next $limit rows of the full query: $limit + 1 products from the one of the seek key
+     * included. Each of them has at least one row (the other joins of the full query are left joins), and the one
+     * of the seek key may have none left.
+     *
+     * @param string|null $lastSeekKey
+     * @param int $limit
+     * @param string $langIso
+     *
+     * @return array<int>
+     *
+     * @throws \PrestaShopException
+     * @throws \PrestaShopDatabaseException
+     */
+    private function getFullSyncPageProductIds($lastSeekKey, $limit, $langIso)
+    {
+        $this->generateMinimalQuery(self::TABLE_NAME, 'p');
+        $this->joinShopAndLang((int) \Language::getIdByIso($langIso));
+
+        $this->query
+            ->select('p.id_product')
+            ->orderBy('p.id_product ASC')
+            // 0 is no LIMIT for DbQuery, for the page as well: it then holds every remaining row
+            ->limit($limit > 0 ? $limit + 1 : 0)
+        ;
+
+        if ($lastSeekKey !== null) {
+            $this->query->where('p.id_product >= ' . $this->decodeCompositeSeekKey($lastSeekKey)[0]);
+        }
+
+        $result = $this->db->executeS($this->query->build());
+
+        if (!is_array($result)) {
+            return [];
+        }
+
+        return array_map('intval', array_column($result, 'id_product'));
     }
 
     /**
@@ -211,7 +275,10 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
      */
     public function countFullSyncContentLeft($lastSeekKey, $langIso)
     {
-        $this->generateFullQuery($langIso, false);
+        // Only the joins that decide the rows of the full query: its other left joins match one row at most.
+        $this->generateMinimalQuery(self::TABLE_NAME, 'p');
+        $this->joinShopAndLang((int) \Language::getIdByIso($langIso));
+        $this->query->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop');
 
         if ($lastSeekKey !== null) {
             list($lastA, $lastB) = $this->decodeCompositeSeekKey($lastSeekKey);
