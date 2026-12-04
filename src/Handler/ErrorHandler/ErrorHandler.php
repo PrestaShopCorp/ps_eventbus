@@ -50,6 +50,9 @@ class ErrorHandler
     /** @var array<mixed> */
     private $tags = [];
 
+    /** @var bool */
+    private static $reportFailureLogged = false;
+
     // Disable cloning
     private function __clone()
     {
@@ -131,12 +134,43 @@ class ErrorHandler
         }
 
         if ($this->sentryUrl) {
-            $this->sendToSentry($exception);
+            // Reporting must never break the request it runs in (often a hook of a core page).
+            // Both catches are needed: \Throwable does not exist on PHP 5.6, \Exception misses \Error on PHP 7+.
+            try {
+                $this->sendToSentry($exception);
+            } catch (\Exception $e) {
+                $this->logReportFailure($e);
+            } catch (\Throwable $e) {
+                $this->logReportFailure($e);
+            }
         }
 
         if (!$silent) {
             CommonService::exitWithExceptionMessage($exception);
         }
+    }
+
+    /**
+     * Logged once per request: when Sentry fails, it usually fails for every hook call of the request.
+     *
+     * @param \Exception|\Throwable $error
+     *
+     * @return void
+     */
+    private function logReportFailure($error)
+    {
+        if (self::$reportFailureLogged) {
+            return;
+        }
+        self::$reportFailureLogged = true;
+
+        \PrestaShopLogger::addLog(
+            'ps_eventbus: error report to Sentry failed: ' . get_class($error) . ': ' . $error->getMessage() . ' in ' . $error->getFile() . ':' . $error->getLine(),
+            2,
+            null,
+            'Module',
+            \Module::getModuleIdByName('ps_eventbus')
+        );
     }
 
     /**
@@ -251,8 +285,8 @@ class ErrorHandler
     {
         $frames = [];
         foreach (array_reverse($trace) as $t) {
-            $file = $t['file'] ? $t['file'] : null;
-            $line = (int) ($t['line'] ? $t['line'] : 0);
+            $file = isset($t['file']) ? $t['file'] : '';
+            $line = isset($t['line']) ? (int) $t['line'] : 0;
 
             // 1) Variables/args (scrub + truncate)
             $vars = [];
@@ -268,7 +302,7 @@ class ErrorHandler
             $frames[] = [
                 'filename' => $file ?: '<internal>',
                 'lineno' => $line,
-                'function' => $t['function'] ? $t['function'] : '',
+                'function' => isset($t['function']) ? $t['function'] : '',
                 'in_app' => $this->isInApp($file),
                 'vars' => $vars ?: null,
                 'context_line' => $codeContext[0],
@@ -327,7 +361,7 @@ class ErrorHandler
         $end = min(count($lines) - 1, $idx + $radius);
 
         $pre = array_slice($lines, $start, max(0, $idx - $start));
-        $curr = $lines[$idx] ? $lines[$idx] : null;
+        $curr = isset($lines[$idx]) ? $lines[$idx] : null;
         $post = array_slice($lines, $idx + 1, max(0, $end - $idx));
 
         // Hard size limit to avoid exceeding event size
