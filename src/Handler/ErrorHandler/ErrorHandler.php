@@ -50,6 +50,9 @@ class ErrorHandler
     /** @var array<mixed> */
     private $tags = [];
 
+    /** @var bool */
+    private static $reportFailureLogged = false;
+
     // Disable cloning
     private function __clone()
     {
@@ -131,17 +134,43 @@ class ErrorHandler
         }
 
         if ($this->sentryUrl) {
-            // Reporting must never break the request it runs in (often a hook of a core page)
+            // Reporting must never break the request it runs in (often a hook of a core page).
+            // Both catches are needed: \Throwable does not exist on PHP 5.6, \Exception misses \Error on PHP 7+.
             try {
                 $this->sendToSentry($exception);
             } catch (\Exception $e) {
+                $this->logReportFailure($e);
             } catch (\Throwable $e) {
+                $this->logReportFailure($e);
             }
         }
 
         if (!$silent) {
             CommonService::exitWithExceptionMessage($exception);
         }
+    }
+
+    /**
+     * Logged once per request: when Sentry fails, it usually fails for every hook call of the request.
+     *
+     * @param \Exception|\Throwable $error
+     *
+     * @return void
+     */
+    private function logReportFailure($error)
+    {
+        if (self::$reportFailureLogged) {
+            return;
+        }
+        self::$reportFailureLogged = true;
+
+        \PrestaShopLogger::addLog(
+            'ps_eventbus: error report to Sentry failed: ' . get_class($error) . ': ' . $error->getMessage() . ' in ' . $error->getFile() . ':' . $error->getLine(),
+            2,
+            null,
+            'Module',
+            \Module::getModuleIdByName('ps_eventbus')
+        );
     }
 
     /**
