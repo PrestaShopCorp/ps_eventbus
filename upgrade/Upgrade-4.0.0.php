@@ -68,65 +68,56 @@ function removeDuplicateEntryFromTypeSyncTable($db)
         return true;
     }
 
+    $table = '`' . _DB_PREFIX_ . 'eventbus_type_sync`';
+    $oldTable = '`' . _DB_PREFIX_ . 'eventbus_type_sync_old`';
+    $queries = [];
+
     // Check if old table exist (after error at install ?)
-    $checkOldTableQuery = "SHOW TABLES LIKE '" . _DB_PREFIX_ . "eventbus_type_sync_old';";
-    $oldTableExists = $db->executeS($checkOldTableQuery);
-
-    if ($oldTableExists) {
+    if ($db->executeS("SHOW TABLES LIKE '" . _DB_PREFIX_ . "eventbus_type_sync_old';")) {
         // A previous run stopped midway: the original data is in the old table, the new one is a partial copy
-        $dropPartialTableQuery = 'DROP TABLE IF EXISTS `' . _DB_PREFIX_ . 'eventbus_type_sync`;';
-        $renameOldTableQuery = 'RENAME TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync_old` TO `' . _DB_PREFIX_ . 'eventbus_type_sync`;';
+        $queries[] = 'DROP TABLE IF EXISTS ' . $table;
+        $queries[] = 'RENAME TABLE ' . $oldTable . ' TO ' . $table;
+    }
 
-        if (!$db->query($dropPartialTableQuery) || !$db->query($renameOldTableQuery)) {
+    // Rename original table to old (for temporary edit)
+    $queries[] = 'RENAME TABLE ' . $table . ' TO ' . $oldTable;
+
+    // Create new table, clone of original table (old here)
+    $queries[] = 'CREATE TABLE ' . $table . ' LIKE ' . $oldTable;
+
+    // Migrate data from old table to new table, and remove duplicate entries
+    $queries[] = '
+        INSERT INTO ' . $table . ' (`type`, `offset`, `id_shop`, `lang_iso`, `full_sync_finished`, `last_sync_date`)
+        SELECT
+            `type`,
+            CASE
+                WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, offset = 0
+                ELSE MAX(`offset`) -- Sinon, on garde la valeur existante
+            END AS `offset`,
+            `id_shop`,
+            `lang_iso`,
+            CASE
+                WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, full_sync_finished = 0
+                ELSE MAX(`full_sync_finished`) -- Sinon, on garde la valeur existante
+            END AS `full_sync_finished`,
+            CASE
+                WHEN COUNT(*) > 1 THEN MAX(`last_sync_date`) -- Si plusieurs entrées similaires, garder la dernière date
+                ELSE MAX(`last_sync_date`) -- Sinon, on garde la date existante
+            END AS `last_sync_date`
+        FROM ' . $oldTable . '
+        GROUP BY `type`, `id_shop`, `lang_iso`
+    ';
+
+    // remove old table
+    $queries[] = 'DROP TABLE ' . $oldTable;
+
+    foreach ($queries as $query) {
+        if (!$db->query($query)) {
             return false;
         }
     }
 
-    // Rename original table to old (for temporary edit)
-    $renameTableQuery = 'RENAME TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync` TO `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-
-    if (!$db->query($renameTableQuery)) {
-        return false;
-    }
-
-    // Create new table, clone of original table (old here)
-    $createNewTableQuery = 'CREATE TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync` LIKE `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-
-    if (!$db->query($createNewTableQuery)) {
-        return false;
-    }
-
-    // Migrate data from old table to new table, and remove duplicate entries
-    $migrateToNewTableQuery = '
-        INSERT INTO `' . _DB_PREFIX_ . 'eventbus_type_sync` (`type`, `offset`, `id_shop`, `lang_iso`, `full_sync_finished`, `last_sync_date`)
-        SELECT 
-            `type`, 
-            CASE 
-                WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, offset = 0
-                ELSE MAX(`offset`) -- Sinon, on garde la valeur existante
-            END AS `offset`,
-            `id_shop`, 
-            `lang_iso`,
-            CASE 
-                WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, full_sync_finished = 0
-                ELSE MAX(`full_sync_finished`) -- Sinon, on garde la valeur existante
-            END AS `full_sync_finished`,
-            CASE 
-                WHEN COUNT(*) > 1 THEN MAX(`last_sync_date`) -- Si plusieurs entrées similaires, garder la dernière date
-                ELSE MAX(`last_sync_date`) -- Sinon, on garde la date existante
-            END AS `last_sync_date`
-        FROM `' . _DB_PREFIX_ . 'eventbus_type_sync_old`
-        GROUP BY `type`, `id_shop`, `lang_iso`;
-    ';
-
-    if (!$db->query($migrateToNewTableQuery)) {
-        return false;
-    }
-
-    // remove old table
-    $dropOldTableQuery = 'DROP TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-
-    return (bool) $db->query($dropOldTableQuery);
+    return true;
 }
 
 function addPrimaryKeyToTypeSyncTable($db)
