@@ -158,8 +158,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
      */
     public function retrieveContentsForFull($lastSeekKey, $limit, $langIso)
     {
-        // Two-step pagination, as in OrderRepository: the page query otherwise joins and sorts every remaining
-        // row before applying its LIMIT.
+        // Two-step pagination, as in OrderRepository
         $productIds = $this->getFullSyncPageProductIds($lastSeekKey, (int) $limit, $langIso);
 
         if (empty($productIds)) {
@@ -187,8 +186,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
     }
 
     /**
-     * Inner joins deciding which products the full query covers. getFullSyncPageProductIds() relies on them being
-     * the only ones: a join or a filter that drops products belongs here, not in generateFullQuery().
+     * Joins and filters dropping products go here.
      *
      * @param int $langId
      *
@@ -203,9 +201,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
     }
 
     /**
-     * Products holding the next $limit rows of the full query: $limit + 1 products from the one of the seek key
-     * included. Each of them has at least one row (the other joins of the full query are left joins), and the one
-     * of the seek key may have none left.
+     * $limit + 1 products: the seek key's one may have no row left.
      *
      * @param string|null $lastSeekKey
      * @param int $limit
@@ -224,7 +220,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
         $this->query
             ->select('p.id_product')
             ->orderBy('p.id_product ASC')
-            // 0 is no LIMIT for DbQuery, for the page as well: it then holds every remaining row
+            // 0 means no LIMIT in DbQuery
             ->limit($limit > 0 ? $limit + 1 : 0)
         ;
 
@@ -275,7 +271,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
      */
     public function countFullSyncContentLeft($lastSeekKey, $langIso)
     {
-        // Only the joins that decide the rows of the full query: its other left joins match one row at most.
+        // The other left joins match one row at most
         $this->generateMinimalQuery(self::TABLE_NAME, 'p');
         $this->joinShopAndLang((int) \Language::getIdByIso($langIso));
         $this->query->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop');
