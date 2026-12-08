@@ -99,6 +99,8 @@ class ApiShopContentService
                 CommonService::exitWithExceptionMessage(new QueryParamsException('Invalid URL Parameters', Config::INVALID_URL_QUERY));
             }
 
+            $limit = min((int) $limit, Config::SYNC_MAX_PAGE_SIZE);
+
             $this->apiAuthorizationService->authorize($jobId, false);
 
             $retryAfter = $this->syncCooldownService->getRetryAfter(microtime(true));

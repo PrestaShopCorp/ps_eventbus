@@ -55,6 +55,8 @@ class Config
 
     // pause between the end of a sync request and the start of the next one
     const SYNC_COOLDOWN_SECONDS = 0.5;
+    // largest page a sync request can ask for: lower it on a shop that cannot keep up
+    const SYNC_MAX_PAGE_SIZE = 2000;
 
     const HTTP_STATUS_MESSAGES = [
         self::REFRESH_TOKEN_ERROR_CODE => 'Cannot refresh token',
