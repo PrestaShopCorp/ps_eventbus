@@ -58,9 +58,9 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
 
         $this->generateMinimalQuery(self::TABLE_NAME, 'p');
         $this->joinShopAndLang($langId);
+        $this->joinAttributeShop();
 
         $this->query
-            ->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop')
             ->leftJoin('product_attribute', 'pa', 'pas.id_product_attribute = pa.id_product_attribute')
             ->leftJoin('category_lang', 'cl', 'ps.id_category_default = cl.id_category AND ps.id_shop = cl.id_shop AND cl.id_lang = ' . $langId)
             ->leftJoin('manufacturer', 'm', 'p.id_manufacturer = m.id_manufacturer')
@@ -201,6 +201,14 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
     }
 
     /**
+     * @return void
+     */
+    private function joinAttributeShop()
+    {
+        $this->query->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop');
+    }
+
+    /**
      * $limit + 1 products: the seek key's one may have no row left.
      *
      * @param string|null $lastSeekKey
@@ -274,7 +282,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
         // The other left joins match one row at most
         $this->generateMinimalQuery(self::TABLE_NAME, 'p');
         $this->joinShopAndLang((int) \Language::getIdByIso($langIso));
-        $this->query->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop');
+        $this->joinAttributeShop();
 
         if ($lastSeekKey !== null) {
             list($lastA, $lastB) = $this->decodeCompositeSeekKey($lastSeekKey);
@@ -462,10 +470,8 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'p');
 
-        $this->query
-            ->innerJoin('product_shop', 'ps', 'ps.id_product = p.id_product AND ps.id_shop = ' . parent::getShopContext()->id)
-            ->leftJoin('product_attribute_shop', 'pas', 'pas.id_product = p.id_product AND pas.id_shop = ps.id_shop')
-        ;
+        $this->query->innerJoin('product_shop', 'ps', 'ps.id_product = p.id_product AND ps.id_shop = ' . parent::getShopContext()->id);
+        $this->joinAttributeShop();
 
         $this->query->select("CONCAT(p.id_product, '-', COALESCE(pas.id_product_attribute, 0)) AS id_product_attribute");
 
