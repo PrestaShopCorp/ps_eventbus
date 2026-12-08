@@ -101,14 +101,14 @@ class ApiShopContentService
 
             $this->apiAuthorizationService->authorize($jobId, false);
 
-            $retryAfter = $this->syncCooldownService->getRetryAfter(time());
+            $retryAfter = $this->syncCooldownService->getRetryAfter(microtime(true));
 
             if ($retryAfter > 0) {
                 CommonService::exitWithRetryAfter($retryAfter);
             }
 
-            // on shutdown, so that a request killed by max_execution_time starts a cooldown too
-            register_shutdown_function([$this->syncCooldownService, 'startCooldownSince'], microtime(true));
+            // on shutdown: the cooldown runs from the end of the request, even one killed by max_execution_time
+            register_shutdown_function([$this->syncCooldownService, 'startCooldownNow']);
 
             $response = [];
 

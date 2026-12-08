@@ -8,38 +8,25 @@ use PrestaShop\Module\PsEventbus\Service\SyncCooldownService;
 
 class SyncCooldownServiceTest extends TestCase
 {
-    const NOW = 1800000000;
+    const NOW = 1800000000.0;
 
-    /** @var int */
-    private $cooldownUntil = 0;
+    /** @var float */
+    private $cooldownUntil = 0.0;
 
-    public function testAFastRequestStartsNoCooldown()
+    public function testARequestIsAcceptedWhenNoCooldownIsRunning()
     {
-        $service = $this->createService();
-
-        $service->startCooldown(Config::SYNC_COOLDOWN_MIN_REQUEST_SECONDS - 0.1, self::NOW);
-
-        $this->assertSame(0, $service->getRetryAfter(self::NOW));
+        $this->assertSame(0, $this->createService()->getRetryAfter(self::NOW));
     }
 
-    public function testASlowRequestIsFollowedByACooldownOfItsOwnDuration()
+    public function testARequestIsRefusedUntilTheCooldownEnds()
     {
         $service = $this->createService();
 
-        $service->startCooldown(12.3, self::NOW);
+        $service->startCooldown(self::NOW);
 
-        $this->assertSame(13, $service->getRetryAfter(self::NOW));
-        $this->assertSame(1, $service->getRetryAfter(self::NOW + 12));
-        $this->assertSame(0, $service->getRetryAfter(self::NOW + 13));
-    }
-
-    public function testTheCooldownIsCapped()
-    {
-        $service = $this->createService();
-
-        $service->startCooldown(Config::SYNC_COOLDOWN_MAX_SECONDS * 10, self::NOW);
-
-        $this->assertSame(Config::SYNC_COOLDOWN_MAX_SECONDS, $service->getRetryAfter(self::NOW));
+        $this->assertSame(1, $service->getRetryAfter(self::NOW));
+        $this->assertSame(1, $service->getRetryAfter(self::NOW + Config::SYNC_COOLDOWN_SECONDS - 0.01));
+        $this->assertSame(0, $service->getRetryAfter(self::NOW + Config::SYNC_COOLDOWN_SECONDS));
     }
 
     private function createService()
@@ -50,8 +37,8 @@ class SyncCooldownServiceTest extends TestCase
         $service->method('readCooldownUntil')->willReturnCallback(function () {
             return $this->cooldownUntil;
         });
-        $service->method('writeCooldownUntil')->willReturnCallback(function ($timestamp) {
-            $this->cooldownUntil = $timestamp;
+        $service->method('writeCooldownUntil')->willReturnCallback(function ($microtime) {
+            $this->cooldownUntil = $microtime;
         });
 
         return $service;

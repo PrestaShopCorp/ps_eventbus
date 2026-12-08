@@ -53,9 +53,8 @@ class Config
     const PS_ACCOUNTS_NOT_INSTALLED = 460;
     const TOO_MANY_REQUESTS_CODE = 429;
 
-    // a sync request shorter than this starts no cooldown
-    const SYNC_COOLDOWN_MIN_REQUEST_SECONDS = 5;
-    const SYNC_COOLDOWN_MAX_SECONDS = 60;
+    // pause between the end of a sync request and the start of the next one
+    const SYNC_COOLDOWN_SECONDS = 0.5;
 
     const HTTP_STATUS_MESSAGES = [
         self::REFRESH_TOKEN_ERROR_CODE => 'Cannot refresh token',

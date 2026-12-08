@@ -37,68 +37,60 @@ class SyncCooldownService
     const CONFIGURATION_KEY = 'PS_EVENTBUS_SYNC_COOLDOWN_UNTIL';
 
     /**
-     * @param int $now timestamp
+     * @param float $now microtime
      *
      * @return int seconds before the next sync request is accepted, 0 when it can run now
      */
     public function getRetryAfter($now)
     {
-        $retryAfter = $this->readCooldownUntil() - $now;
+        $remaining = $this->readCooldownUntil() - $now;
 
-        // further away than the longest cooldown: the server clock changed
-        if ($retryAfter <= 0 || $retryAfter > Config::SYNC_COOLDOWN_MAX_SECONDS) {
+        // further away than a whole cooldown: the server clock changed
+        if ($remaining <= 0 || $remaining > Config::SYNC_COOLDOWN_SECONDS) {
             return 0;
         }
 
-        return $retryAfter;
+        // Retry-After only counts whole seconds
+        return (int) ceil($remaining);
     }
 
     /**
-     * A slow sync request is followed by a cooldown as long as the request itself.
-     *
-     * @param float $requestSeconds
-     * @param int $now timestamp
+     * @param float $now microtime
      *
      * @return void
      */
-    public function startCooldown($requestSeconds, $now)
+    public function startCooldown($now)
     {
-        if ($requestSeconds < Config::SYNC_COOLDOWN_MIN_REQUEST_SECONDS) {
-            return;
-        }
-
-        $this->writeCooldownUntil($now + min((int) ceil($requestSeconds), Config::SYNC_COOLDOWN_MAX_SECONDS));
+        $this->writeCooldownUntil($now + Config::SYNC_COOLDOWN_SECONDS);
     }
 
     /**
-     * @param float $requestStart microtime
-     *
      * @return void
      */
-    public function startCooldownSince($requestStart)
+    public function startCooldownNow()
     {
         try {
-            $this->startCooldown(microtime(true) - $requestStart, time());
+            $this->startCooldown(microtime(true));
         } catch (\Exception $e) {
         } catch (\Throwable $e) {
         }
     }
 
     /**
-     * @return int
+     * @return float microtime
      */
     protected function readCooldownUntil()
     {
-        return (int) \Configuration::getGlobalValue(self::CONFIGURATION_KEY);
+        return (float) \Configuration::getGlobalValue(self::CONFIGURATION_KEY);
     }
 
     /**
-     * @param int $timestamp
+     * @param float $microtime
      *
      * @return void
      */
-    protected function writeCooldownUntil($timestamp)
+    protected function writeCooldownUntil($microtime)
     {
-        \Configuration::updateGlobalValue(self::CONFIGURATION_KEY, (int) $timestamp);
+        \Configuration::updateGlobalValue(self::CONFIGURATION_KEY, sprintf('%.3F', $microtime));
     }
 }
