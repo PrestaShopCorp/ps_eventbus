@@ -176,4 +176,18 @@ abstract class AbstractRepository
 
         return [(int) $parts[0], isset($parts[1]) ? (int) $parts[1] : 0];
     }
+
+    /**
+     * @param array<mixed> $contentIds composite ids "a-b"
+     *
+     * @return string comma-separated distinct first components, "-1" when empty
+     */
+    protected function getCompositeIdsFirstComponents($contentIds)
+    {
+        $ids = array_unique(array_map(function ($contentId) {
+            return $this->decodeCompositeSeekKey((string) $contentId)[0];
+        }, $contentIds));
+
+        return $ids ? implode(',', $ids) : '-1';
+    }
 }
