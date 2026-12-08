@@ -137,7 +137,7 @@ class ProductRepository extends AbstractRepository implements RepositoryInterfac
 
             // https://github.com/PrestaShop/PrestaShop/commit/75fcc335a85c4e3acb2444ef9584590a59fc2d62#diff-e98d435095567c145b49744715fd575eaab7050328c211b33aa9a37158421ff4R1615
             if (defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.7.0', '>=')) {
-                $this->query->select('p.mpn');
+                $this->query->select('IFNULL(NULLIF(pa.mpn, ""), p.mpn) as mpn');
             }
         }
     }
