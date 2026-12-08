@@ -58,12 +58,16 @@ class ApiShopContentService
     /** @var ErrorHandler */
     private $errorHandler;
 
+    /** @var SyncCooldownService */
+    private $syncCooldownService;
+
     public function __construct(
         \Ps_eventbus $module,
         ApiAuthorizationService $apiAuthorizationService,
         SynchronizationService $synchronizationService,
         SyncRepository $syncRepository,
-        ErrorHandler $errorHandler
+        ErrorHandler $errorHandler,
+        SyncCooldownService $syncCooldownService
     ) {
         $this->startTime = time();
 
@@ -72,6 +76,7 @@ class ApiShopContentService
         $this->apiAuthorizationService = $apiAuthorizationService;
         $this->synchronizationService = $synchronizationService;
         $this->syncRepository = $syncRepository;
+        $this->syncCooldownService = $syncCooldownService;
     }
 
     /**
@@ -95,6 +100,15 @@ class ApiShopContentService
             }
 
             $this->apiAuthorizationService->authorize($jobId, false);
+
+            $retryAfter = $this->syncCooldownService->getRetryAfter(time());
+
+            if ($retryAfter > 0) {
+                CommonService::exitWithRetryAfter($retryAfter);
+            }
+
+            // on shutdown, so that a request killed by max_execution_time starts a cooldown too
+            register_shutdown_function([$this->syncCooldownService, 'startCooldownSince'], microtime(true));
 
             $response = [];
 

@@ -51,6 +51,11 @@ class Config
     const INVALID_URL_QUERY = 458;
     const INVALID_PS_ACCOUNTS_VERSION = 459;
     const PS_ACCOUNTS_NOT_INSTALLED = 460;
+    const TOO_MANY_REQUESTS_CODE = 429;
+
+    // a sync request shorter than this starts no cooldown
+    const SYNC_COOLDOWN_MIN_REQUEST_SECONDS = 5;
+    const SYNC_COOLDOWN_MAX_SECONDS = 60;
 
     const HTTP_STATUS_MESSAGES = [
         self::REFRESH_TOKEN_ERROR_CODE => 'Cannot refresh token',
@@ -61,6 +66,7 @@ class Config
         self::INVALID_URL_QUERY => 'Invalid URL query',
         self::INVALID_PS_ACCOUNTS_VERSION => 'Invalid PsAccounts version',
         self::PS_ACCOUNTS_NOT_INSTALLED => 'PsAccounts not installed',
+        self::TOO_MANY_REQUESTS_CODE => 'Too Many Requests',
     ];
 
     const COLLECTION_BUNDLES = 'bundles';
