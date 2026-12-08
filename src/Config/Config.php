@@ -51,6 +51,14 @@ class Config
     const INVALID_URL_QUERY = 458;
     const INVALID_PS_ACCOUNTS_VERSION = 459;
     const PS_ACCOUNTS_NOT_INSTALLED = 460;
+    const TOO_MANY_REQUESTS_CODE = 429;
+
+    // after a sync request at least this long, the next ones are refused during the cooldown
+    const SYNC_SLOW_REQUEST_SECONDS = 5;
+    const SYNC_COOLDOWN_SECONDS = 1;
+    const SYNC_COOLDOWN_CONFIGURATION_KEY = 'PS_EVENTBUS_SYNC_COOLDOWN_UNTIL';
+    // largest page a sync request can ask for: lower it on a shop that cannot keep up
+    const SYNC_MAX_PAGE_SIZE = 2000;
 
     const HTTP_STATUS_MESSAGES = [
         self::REFRESH_TOKEN_ERROR_CODE => 'Cannot refresh token',
@@ -61,6 +69,7 @@ class Config
         self::INVALID_URL_QUERY => 'Invalid URL query',
         self::INVALID_PS_ACCOUNTS_VERSION => 'Invalid PsAccounts version',
         self::PS_ACCOUNTS_NOT_INSTALLED => 'PsAccounts not installed',
+        self::TOO_MANY_REQUESTS_CODE => 'Too Many Requests',
     ];
 
     const COLLECTION_BUNDLES = 'bundles';
