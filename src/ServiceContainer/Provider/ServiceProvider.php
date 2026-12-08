@@ -100,7 +100,6 @@ use PrestaShop\Module\PsEventbus\Service\ShopContent\ThemesService;
 use PrestaShop\Module\PsEventbus\Service\ShopContent\TranslationsService;
 use PrestaShop\Module\PsEventbus\Service\ShopContent\WishlistProductsService;
 use PrestaShop\Module\PsEventbus\Service\ShopContent\WishlistsService;
-use PrestaShop\Module\PsEventbus\Service\SyncCooldownService;
 use PrestaShop\Module\PsEventbus\Service\SynchronizationService;
 use PrestaShop\Module\PsEventbus\ServiceContainer\Contract\IServiceProvider;
 use PrestaShop\Module\PsEventbus\ServiceContainer\ServiceContainer;
@@ -128,12 +127,8 @@ class ServiceProvider implements IServiceProvider
                 $container->get(ApiAuthorizationService::class),
                 $container->get(SynchronizationService::class),
                 $container->get(SyncRepository::class),
-                $container->get(ErrorHandler::class),
-                $container->get(SyncCooldownService::class)
+                $container->get(ErrorHandler::class)
             );
-        });
-        $container->registerProvider(SyncCooldownService::class, static function () {
-            return new SyncCooldownService();
         });
         $container->registerProvider(ApiHealthCheckService::class, static function () use ($container) {
             return new ApiHealthCheckService(

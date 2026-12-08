@@ -53,8 +53,10 @@ class Config
     const PS_ACCOUNTS_NOT_INSTALLED = 460;
     const TOO_MANY_REQUESTS_CODE = 429;
 
-    // pause between the end of a sync request and the start of the next one
-    const SYNC_COOLDOWN_SECONDS = 0.5;
+    // after a sync request at least this long, the next ones are refused during the cooldown
+    const SYNC_SLOW_REQUEST_SECONDS = 5;
+    const SYNC_COOLDOWN_SECONDS = 1;
+    const SYNC_COOLDOWN_CONFIGURATION_KEY = 'PS_EVENTBUS_SYNC_COOLDOWN_UNTIL';
     // largest page a sync request can ask for: lower it on a shop that cannot keep up
     const SYNC_MAX_PAGE_SIZE = 2000;
 

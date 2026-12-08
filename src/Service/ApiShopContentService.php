@@ -58,16 +58,12 @@ class ApiShopContentService
     /** @var ErrorHandler */
     private $errorHandler;
 
-    /** @var SyncCooldownService */
-    private $syncCooldownService;
-
     public function __construct(
         \Ps_eventbus $module,
         ApiAuthorizationService $apiAuthorizationService,
         SynchronizationService $synchronizationService,
         SyncRepository $syncRepository,
-        ErrorHandler $errorHandler,
-        SyncCooldownService $syncCooldownService
+        ErrorHandler $errorHandler
     ) {
         $this->startTime = time();
 
@@ -76,7 +72,6 @@ class ApiShopContentService
         $this->apiAuthorizationService = $apiAuthorizationService;
         $this->synchronizationService = $synchronizationService;
         $this->syncRepository = $syncRepository;
-        $this->syncCooldownService = $syncCooldownService;
     }
 
     /**
@@ -103,14 +98,12 @@ class ApiShopContentService
 
             $this->apiAuthorizationService->authorize($jobId, false);
 
-            $retryAfter = $this->syncCooldownService->getRetryAfter(microtime(true));
+            $retryAfter = (int) \Configuration::getGlobalValue(Config::SYNC_COOLDOWN_CONFIGURATION_KEY) - time();
 
-            if ($retryAfter > 0) {
+            // further away than a whole cooldown: the server clock changed
+            if ($retryAfter > 0 && $retryAfter <= Config::SYNC_COOLDOWN_SECONDS) {
                 CommonService::exitWithRetryAfter($retryAfter);
             }
-
-            // on shutdown: the cooldown runs from the end of the request, even one killed by max_execution_time
-            register_shutdown_function([$this->syncCooldownService, 'startCooldownNow']);
 
             $response = [];
 
@@ -165,6 +158,10 @@ class ApiShopContentService
                     $limit,
                     $this->startTime
                 );
+            }
+
+            if (microtime(true) - REQUEST_START_TIME >= Config::SYNC_SLOW_REQUEST_SECONDS) {
+                \Configuration::updateGlobalValue(Config::SYNC_COOLDOWN_CONFIGURATION_KEY, time() + Config::SYNC_COOLDOWN_SECONDS);
             }
 
             CommonService::exitWithResponse(
