@@ -100,8 +100,7 @@ class ApiShopContentService
 
             $retryAfter = (int) \Configuration::getGlobalValue(Config::SYNC_COOLDOWN_CONFIGURATION_KEY) - time();
 
-            // further away than a whole cooldown: the server clock changed
-            if ($retryAfter > 0 && $retryAfter <= Config::SYNC_COOLDOWN_SECONDS) {
+            if ($retryAfter > 0) {
                 CommonService::exitWithRetryAfter($retryAfter);
             }
 
