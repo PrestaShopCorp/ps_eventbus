@@ -68,53 +68,56 @@ function removeDuplicateEntryFromTypeSyncTable($db)
         return true;
     }
 
-    // Check if old table exist (after error at install ?)
-    $checkOldTableQuery = "SHOW TABLES LIKE '" . _DB_PREFIX_ . "eventbus_type_sync_old';";
-    $oldTableExists = $db->executeS($checkOldTableQuery);
+    $table = '`' . _DB_PREFIX_ . 'eventbus_type_sync`';
+    $oldTable = '`' . _DB_PREFIX_ . 'eventbus_type_sync_old`';
+    $queries = [];
 
-    if ($oldTableExists) {
-        // If temp table exist (after error at install ?), rename to "eventbus_type_sync"
-        $renameOldTableQuery = 'RENAME TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync_old` TO `' . _DB_PREFIX_ . 'eventbus_type_sync`;';
-        $db->query($renameOldTableQuery);
+    // Check if old table exist (after error at install ?)
+    if ($db->executeS("SHOW TABLES LIKE '" . _DB_PREFIX_ . "eventbus_type_sync_old';")) {
+        // A previous run stopped midway: the original data is in the old table, the new one is a partial copy
+        $queries[] = 'DROP TABLE IF EXISTS ' . $table;
+        $queries[] = 'RENAME TABLE ' . $oldTable . ' TO ' . $table;
     }
 
     // Rename original table to old (for temporary edit)
-    $renameTableQuery = 'RENAME TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync` TO `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-    $db->query($renameTableQuery);
+    $queries[] = 'RENAME TABLE ' . $table . ' TO ' . $oldTable;
 
     // Create new table, clone of original table (old here)
-    $createNewTableQuery = 'CREATE TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync` LIKE `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-    $db->query($createNewTableQuery);
+    $queries[] = 'CREATE TABLE ' . $table . ' LIKE ' . $oldTable;
 
     // Migrate data from old table to new table, and remove duplicate entries
-    $migrateToNewTableQuery = '
-        INSERT INTO `' . _DB_PREFIX_ . 'eventbus_type_sync` (`type`, `offset`, `id_shop`, `lang_iso`, `full_sync_finished`, `last_sync_date`)
-        SELECT 
-            `type`, 
-            CASE 
+    $queries[] = '
+        INSERT INTO ' . $table . ' (`type`, `offset`, `id_shop`, `lang_iso`, `full_sync_finished`, `last_sync_date`)
+        SELECT
+            `type`,
+            CASE
                 WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, offset = 0
                 ELSE MAX(`offset`) -- Sinon, on garde la valeur existante
             END AS `offset`,
-            `id_shop`, 
+            `id_shop`,
             `lang_iso`,
-            CASE 
+            CASE
                 WHEN COUNT(*) > 1 THEN 0 -- Si plusieurs entrées similaires, full_sync_finished = 0
                 ELSE MAX(`full_sync_finished`) -- Sinon, on garde la valeur existante
             END AS `full_sync_finished`,
-            CASE 
+            CASE
                 WHEN COUNT(*) > 1 THEN MAX(`last_sync_date`) -- Si plusieurs entrées similaires, garder la dernière date
                 ELSE MAX(`last_sync_date`) -- Sinon, on garde la date existante
             END AS `last_sync_date`
-        FROM `' . _DB_PREFIX_ . 'eventbus_type_sync_old`
-        GROUP BY `type`, `id_shop`, `lang_iso`;
+        FROM ' . $oldTable . '
+        GROUP BY `type`, `id_shop`, `lang_iso`
     ';
-    $db->query($migrateToNewTableQuery);
 
     // remove old table
-    $dropOldTableQuery = 'DROP TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync_old`;';
-    $db->query($dropOldTableQuery);
+    $queries[] = 'DROP TABLE ' . $oldTable;
 
-    return true; // Succès
+    foreach ($queries as $query) {
+        if (!$db->query($query)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 function addPrimaryKeyToTypeSyncTable($db)
@@ -184,14 +187,14 @@ function migrateDeleteTableToIncremantalTable($db)
         $defaultLangIso // This is where the dynamic value is injected
     );
 
-    $migrationSucceded = (bool) $db->query($migrationRequest);
-
-    if ($migrationSucceded) {
-        // Drop eventbus_deleted_objects table
-        $dropDeletedTable = 'DROP TABLE IF EXISTS `' . _DB_PREFIX_ . 'eventbus_deleted_objects`';
-
-        return $db->query($dropDeletedTable);
+    if (!$db->query($migrationRequest)) {
+        return false;
     }
+
+    // Drop eventbus_deleted_objects table
+    $dropDeletedTable = 'DROP TABLE IF EXISTS `' . _DB_PREFIX_ . 'eventbus_deleted_objects`';
+
+    return (bool) $db->query($dropDeletedTable);
 }
 
 function tableTypeSyncAlreadyMigrated($db)
@@ -207,5 +210,5 @@ function resetProductFullSync($db)
 {
     $resetProductFullSyncQuery = 'DELETE FROM `' . _DB_PREFIX_ . "eventbus_type_sync` WHERE type = 'products'";
 
-    return $db->query($resetProductFullSyncQuery);
+    return (bool) $db->query($resetProductFullSyncQuery);
 }

@@ -32,9 +32,9 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_1_10_0($module)
 {
-    $module->registerhook('actionObjectCustomerAddAfter');
-    $module->registerhook('actionObjectCustomerUpdateAfter');
-    $module->registerhook('actionObjectCustomerDeleteAfter');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectCustomerAddAfter',
+        'actionObjectCustomerUpdateAfter',
+        'actionObjectCustomerDeleteAfter',
+    ]);
 }

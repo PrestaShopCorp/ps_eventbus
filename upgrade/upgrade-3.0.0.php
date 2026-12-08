@@ -38,14 +38,17 @@ function upgrade_module_3_0_0($module)
         `shop_content`   VARCHAR(50) NOT NULL,
         `last_change_at` DATETIME    NOT NULL,
         PRIMARY KEY (`shop_content`)
-    ) ENGINE = ENGINE_TYPE
+    ) ENGINE = ' . _MYSQL_ENGINE_ . '
       DEFAULT CHARSET = utf8;';
 
-    $db->execute($query);
+    $results = [
+        $db->execute($query),
+        (bool) $module->registerHook([
+            'actionObjectCartRuleAddAfter',
+            'actionObjectCartRuleDeleteAfter',
+            'actionObjectCartRuleUpdateAfter',
+        ]),
+    ];
 
-    $module->registerhook('actionObjectCartRuleAddAfter');
-    $module->registerhook('actionObjectCartRuleDeleteAfter');
-    $module->registerhook('actionObjectCartRuleUpdateAfter');
-
-    return true;
+    return !in_array(false, $results, true);
 }

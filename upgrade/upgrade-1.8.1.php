@@ -34,8 +34,10 @@ function upgrade_module_1_8_1()
 {
     $db = Db::getInstance();
 
-    $db->update('eventbus_type_sync', ['full_sync_finished' => 0], '`type` = "orders"');
-    $db->update('eventbus_type_sync', ['full_sync_finished' => 0], '`type` = "info"');
+    $results = [
+        $db->update('eventbus_type_sync', ['full_sync_finished' => 0], '`type` = "orders"'),
+        $db->update('eventbus_type_sync', ['full_sync_finished' => 0], '`type` = "info"'),
+    ];
 
-    return true;
+    return !in_array(false, $results, true);
 }

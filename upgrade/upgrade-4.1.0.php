@@ -32,17 +32,35 @@ if (!defined('_PS_VERSION_')) {
  *  - adds `last_seek_key` (the new cursor, starts NULL for every row)
  *  - drops the now-unused `offset` column
  *
+ * Safe to run again: only the missing changes are applied.
+ *
  * @return bool
  */
 function upgrade_module_4_1_0()
 {
     $db = Db::getInstance();
+    $table = _DB_PREFIX_ . 'eventbus_type_sync';
 
-    $db->execute(
-        'ALTER TABLE `' . _DB_PREFIX_ . 'eventbus_type_sync`
-          ADD COLUMN `last_seek_key` VARCHAR(190) DEFAULT NULL,
-          DROP COLUMN `offset`'
-    );
+    $columns = $db->executeS('SHOW COLUMNS FROM `' . $table . '`');
 
-    return true;
+    if (!is_array($columns) || empty($columns)) {
+        return false;
+    }
+
+    $columnNames = array_column($columns, 'Field');
+    $changes = [];
+
+    if (!in_array('last_seek_key', $columnNames, true)) {
+        $changes[] = 'ADD COLUMN `last_seek_key` VARCHAR(190) DEFAULT NULL';
+    }
+
+    if (in_array('offset', $columnNames, true)) {
+        $changes[] = 'DROP COLUMN `offset`';
+    }
+
+    if (empty($changes)) {
+        return true;
+    }
+
+    return (bool) $db->execute('ALTER TABLE `' . $table . '` ' . implode(', ', $changes));
 }
