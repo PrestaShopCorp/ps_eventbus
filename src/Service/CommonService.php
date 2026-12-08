@@ -92,6 +92,26 @@ class CommonService
     }
 
     /**
+     * @param int $retryAfter seconds
+     *
+     * @return void
+     */
+    public static function exitWithRetryAfter($retryAfter)
+    {
+        header('Retry-After: ' . (int) $retryAfter);
+
+        self::dieWithResponse(
+            [
+                'object_type' => \Tools::getValue('shop_content'),
+                'status' => false,
+                'message' => 'Sync cooldown in progress',
+                'retry_after' => (int) $retryAfter,
+            ],
+            Config::TOO_MANY_REQUESTS_CODE
+        );
+    }
+
+    /**
      * @param array<mixed> $response
      * @param int $code
      *

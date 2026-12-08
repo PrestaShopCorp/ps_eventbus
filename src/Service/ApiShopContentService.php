@@ -94,7 +94,15 @@ class ApiShopContentService
                 CommonService::exitWithExceptionMessage(new QueryParamsException('Invalid URL Parameters', Config::INVALID_URL_QUERY));
             }
 
+            $limit = min((int) $limit, Config::SYNC_MAX_PAGE_SIZE);
+
             $this->apiAuthorizationService->authorize($jobId, false);
+
+            $retryAfter = (int) \Configuration::getGlobalValue(Config::SYNC_COOLDOWN_CONFIGURATION_KEY) - time();
+
+            if ($retryAfter > 0) {
+                CommonService::exitWithRetryAfter($retryAfter);
+            }
 
             $response = [];
 
@@ -149,6 +157,10 @@ class ApiShopContentService
                     $limit,
                     $this->startTime
                 );
+            }
+
+            if (microtime(true) - REQUEST_START_TIME >= Config::SYNC_SLOW_REQUEST_SECONDS) {
+                \Configuration::updateGlobalValue(Config::SYNC_COOLDOWN_CONFIGURATION_KEY, time() + Config::SYNC_COOLDOWN_SECONDS);
             }
 
             CommonService::exitWithResponse(
