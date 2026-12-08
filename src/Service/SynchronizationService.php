@@ -329,7 +329,7 @@ class SynchronizationService
      */
     protected function shouldCheckOutboxSize()
     {
-        return mt_rand() % Config::INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD == 0;
+        return mt_rand() % Config::INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD == 0; // NOSONAR
     }
 
     /**
