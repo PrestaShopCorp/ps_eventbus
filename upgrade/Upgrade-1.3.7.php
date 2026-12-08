@@ -34,25 +34,25 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_1_3_7($module)
 {
-    $module->registerhook('actionObjectCarrierAddAfter');
-    $module->registerhook('actionObjectCarrierUpdateAfter');
-    $module->registerhook('actionObjectCarrierDeleteAfter');
-    $module->registerhook('actionObjectCountryAddAfter');
-    $module->registerhook('actionObjectCountryUpdateAfter');
-    $module->registerhook('actionObjectCountryDeleteAfter');
-    $module->registerhook('actionObjectStateAddAfter');
-    $module->registerhook('actionObjectStateUpdateAfter');
-    $module->registerhook('actionObjectStateUpdateAfter');
-    $module->registerhook('actionObjectZoneAddAfter');
-    $module->registerhook('actionObjectZoneUpdateAfter');
-    $module->registerhook('actionObjectZoneDeleteAfter');
-    $module->registerhook('actionObjectTaxAddAfter');
-    $module->registerhook('actionObjectTaxUpdateAfter');
-    $module->registerhook('actionObjectTaxDeleteAfter');
-    $module->registerhook('actionObjectTaxRulesGroupAddAfter');
-    $module->registerhook('actionObjectTaxRulesGroupUpdateAfter');
-    $module->registerhook('actionObjectTaxRulesGroupDeleteAfter');
-    $module->registerhook('actionShippingPreferencesPageSave');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectCarrierAddAfter',
+        'actionObjectCarrierUpdateAfter',
+        'actionObjectCarrierDeleteAfter',
+        'actionObjectCountryAddAfter',
+        'actionObjectCountryUpdateAfter',
+        'actionObjectCountryDeleteAfter',
+        'actionObjectStateAddAfter',
+        'actionObjectStateUpdateAfter',
+        'actionObjectStateUpdateAfter',
+        'actionObjectZoneAddAfter',
+        'actionObjectZoneUpdateAfter',
+        'actionObjectZoneDeleteAfter',
+        'actionObjectTaxAddAfter',
+        'actionObjectTaxUpdateAfter',
+        'actionObjectTaxDeleteAfter',
+        'actionObjectTaxRulesGroupAddAfter',
+        'actionObjectTaxRulesGroupUpdateAfter',
+        'actionObjectTaxRulesGroupDeleteAfter',
+        'actionShippingPreferencesPageSave',
+    ]);
 }

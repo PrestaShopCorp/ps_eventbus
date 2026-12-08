@@ -32,9 +32,9 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_1_10_3($module)
 {
-    $module->registerhook('actionObjectWishlistAddAfter');
-    $module->registerhook('actionObjectWishlistUpdateAfter');
-    $module->registerhook('actionObjectWishlistDeleteAfter');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectWishlistAddAfter',
+        'actionObjectWishlistUpdateAfter',
+        'actionObjectWishlistDeleteAfter',
+    ]);
 }
