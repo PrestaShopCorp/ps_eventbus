@@ -52,6 +52,23 @@ class StockMovementRepository extends AbstractRepository implements RepositoryIn
             ->innerJoin('stock_mvt_reason', 'smr', 'sm.id_stock_mvt_reason = smr.id_stock_mvt_reason')
             ->innerJoin('stock_mvt_reason_lang', 'smrl', 'sm.id_stock_mvt_reason = smrl.id_stock_mvt_reason AND smrl.id_lang = ' . $langId);
 
+        /*
+         * Since the stock management of PrestaShop 1.7.2, id_stock is the id of a stock_available row, which belongs
+         * to a shop, or to a shop group when the group shares its stock. Before, it pointed to a warehouse stock.
+         */
+        if (defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.2.0', '>=')) {
+            $shop = parent::getShopContext();
+
+            $this->query->innerJoin(
+                'stock_available',
+                'sa',
+                'sa.id_stock_available = sm.id_stock AND (
+                    sa.id_shop = ' . (int) $shop->id . '
+                    OR (sa.id_shop = 0 AND sa.id_shop_group = ' . (int) $shop->id_shop_group . ')
+                )'
+            );
+        }
+
         if ($withSelecParameters) {
             $this->query
                 ->select('sm.id_stock_mvt')

@@ -46,6 +46,9 @@ class OrderCarrierRepository extends AbstractRepository implements RepositoryInt
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'oc');
 
+        // only the orders of the current shop
+        $this->query->innerJoin('orders', 'o', 'o.id_order = oc.id_order AND o.id_shop = ' . (int) parent::getShopContext()->id);
+
         if ($withSelecParameters) {
             $this->query
                 ->select('oc.id_order_carrier')
