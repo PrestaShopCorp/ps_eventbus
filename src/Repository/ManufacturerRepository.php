@@ -46,8 +46,10 @@ class ManufacturerRepository extends AbstractRepository implements RepositoryInt
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'ma');
 
+        $langId = (int) \Language::getIdByIso($langIso);
+
         $this->query
-            ->innerJoin('manufacturer_lang', 'mal', 'ma.id_manufacturer = mal.id_manufacturer AND mal.id_lang = ' . (int) parent::getShopContext()->id)
+            ->innerJoin('manufacturer_lang', 'mal', 'ma.id_manufacturer = mal.id_manufacturer AND mal.id_lang = ' . $langId)
             ->innerJoin('manufacturer_shop', 'mas', 'ma.id_manufacturer = mas.id_manufacturer AND mas.id_shop = ' . (int) parent::getShopContext()->id);
 
         if ($withSelecParameters) {
