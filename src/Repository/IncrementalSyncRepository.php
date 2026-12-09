@@ -198,7 +198,10 @@ class IncrementalSyncRepository extends AbstractRepository
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'eis');
 
-        $this->query->where('eis.type = "' . psql($type) . '"');
+        $this->query
+            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where('eis.type = "' . pSQL($type) . '"')
+        ;
         $this->query->select('COUNT(eis.type) as count');
 
         return (int) $this->db->getValue($this->query);
@@ -213,7 +216,8 @@ class IncrementalSyncRepository extends AbstractRepository
     {
         return $this->db->delete(
             self::TABLE_NAME,
-            'type = "' . pSQL($type) . '"'
+            'type = "' . pSQL($type) . '"
+            AND id_shop = ' . parent::getShopContext()->id
         );
     }
 }
