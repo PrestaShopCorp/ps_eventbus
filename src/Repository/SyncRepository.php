@@ -141,7 +141,8 @@ class SyncRepository extends AbstractRepository
 
         $value = $this->db->getValue($this->query);
 
-        return $value === false || $value === null || $value === '' ? null : (int) $value;
+        // a NULL column, or a missing row, means that nothing was stored
+        return is_numeric($value) ? (int) $value : null;
     }
 
     /**
