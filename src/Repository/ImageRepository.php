@@ -49,7 +49,7 @@ class ImageRepository extends AbstractRepository implements RepositoryInterface
 
         $this->query
             ->leftJoin('image_lang', 'il', 'il.id_image = i.id_image')
-            ->leftJoin('image_shop', 'is', 'is.id_image = i.id_image');
+            ->innerJoin('image_shop', 'ims', 'ims.id_image = i.id_image AND ims.id_shop = ' . (int) parent::getShopContext()->id);
 
         if ($withSelecParameters) {
             $this->query
@@ -59,7 +59,7 @@ class ImageRepository extends AbstractRepository implements RepositoryInterface
                 ->select('i.cover')
                 ->select('il.id_lang')
                 ->select('il.legend')
-                ->select('is.id_shop')
+                ->select('ims.id_shop')
                 ->orderBy('i.id_image ASC')
             ;
         }
