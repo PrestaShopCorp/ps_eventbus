@@ -56,7 +56,7 @@ class StockMovementRepository extends AbstractRepository implements RepositoryIn
          * Since the stock management of PrestaShop 1.7.2, id_stock is the id of a stock_available row, which belongs
          * to a shop, or to a shop group when the group shares its stock. Before, it pointed to a warehouse stock.
          */
-        if (defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.2.0', '>=')) {
+        if ($this->isMultishop() && defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.2.0', '>=')) {
             $shop = parent::getShopContext();
 
             $this->query->innerJoin(

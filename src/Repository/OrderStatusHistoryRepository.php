@@ -48,9 +48,9 @@ class OrderStatusHistoryRepository extends AbstractRepository implements Reposit
 
         $this->generateMinimalQuery(self::TABLE_NAME, 'oh');
 
+        $this->joinOrdersOfCurrentShop('oh.id_order');
+
         $this->query
-            // only the orders of the current shop
-            ->innerJoin('orders', 'o', 'o.id_order = oh.id_order AND o.id_shop = ' . (int) parent::getShopContext()->id)
             ->innerJoin('order_state', 'os', 'os.id_order_state = oh.id_order_State')
             ->innerJoin('order_state_lang', 'osl', 'osl.id_order_state = os.id_order_State AND osl.id_lang = ' . (int) $langId)
         ;

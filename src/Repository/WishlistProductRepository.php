@@ -47,7 +47,9 @@ class WishlistProductRepository extends AbstractRepository implements Repository
         $this->generateMinimalQuery(self::TABLE_NAME, 'wp');
 
         // only the wishlists of the current shop
-        $this->query->innerJoin('wishlist', 'w', 'w.id_wishlist = wp.id_wishlist AND w.id_shop = ' . (int) parent::getShopContext()->id);
+        if ($this->isMultishop()) {
+            $this->query->innerJoin('wishlist', 'w', 'w.id_wishlist = wp.id_wishlist AND w.id_shop = ' . (int) parent::getShopContext()->id);
+        }
 
         if ($withSelecParameters) {
             $this->query

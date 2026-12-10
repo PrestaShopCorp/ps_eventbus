@@ -47,15 +47,17 @@ class CartRuleRepository extends AbstractRepository implements RepositoryInterfa
         $this->generateMinimalQuery(self::TABLE_NAME, 'cr');
 
         // a cart rule without shop restriction applies to every shop
-        $this->query->where('
-            cr.shop_restriction = 0
-            OR EXISTS (
-                SELECT 1
-                FROM `' . _DB_PREFIX_ . 'cart_rule_shop` crs
-                WHERE crs.id_cart_rule = cr.id_cart_rule
-                AND crs.id_shop = ' . (int) parent::getShopContext()->id . '
-            )
-        ');
+        if ($this->isMultishop()) {
+            $this->query->where('
+                cr.shop_restriction = 0
+                OR EXISTS (
+                    SELECT 1
+                    FROM `' . _DB_PREFIX_ . 'cart_rule_shop` crs
+                    WHERE crs.id_cart_rule = cr.id_cart_rule
+                    AND crs.id_shop = ' . (int) parent::getShopContext()->id . '
+                )
+            ');
+        }
 
         if ($withSelecParameters) {
             $this->query

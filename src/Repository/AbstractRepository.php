@@ -98,6 +98,19 @@ abstract class AbstractRepository
     }
 
     /**
+     * Whether a query must be restricted to the current shop through an extra join.
+     *
+     * With a single shop every row belongs to it: the join filters nothing, and it makes the
+     * count of the remaining rows of a full sync several times slower on large tables.
+     *
+     * @return bool
+     */
+    protected function isMultishop()
+    {
+        return (bool) \Shop::isFeatureActive();
+    }
+
+    /**
      * Restrict the query to the rows whose order belongs to the current shop.
      *
      * @param string $orderIdColumn column of the query holding the order id, e.g. 'oc.id_order'
@@ -108,6 +121,10 @@ abstract class AbstractRepository
      */
     protected function joinOrdersOfCurrentShop($orderIdColumn)
     {
+        if (!$this->isMultishop()) {
+            return;
+        }
+
         $this->query->innerJoin('orders', 'o', 'o.id_order = ' . $orderIdColumn . ' AND o.id_shop = ' . (int) $this->getShopContext()->id);
     }
 
