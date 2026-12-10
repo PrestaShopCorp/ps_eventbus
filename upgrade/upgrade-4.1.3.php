@@ -31,12 +31,35 @@ if (!defined('_PS_VERSION_')) {
  * Registers the hooks added in 4.0.0 and 4.0.3, which no upgrade script registered:
  * only the shops that installed the module in 4.x had them.
  *
+ * Unregisters the hooks of the versions before 4.0.0 that are no longer needed:
+ * only the shops that installed the module before 4.0.0 still have them.
+ *
  * @param Ps_eventbus $module
  *
  * @return bool
  */
 function upgrade_module_4_1_3($module)
 {
+    $unneededHooks = [
+        // Replaced in 4.0.0 by the StockAvailable and StockMvt hooks
+        'actionObjectStockAddAfter',
+        'actionObjectStockUpdateAfter',
+
+        // A new tax is not used by any tax rule yet
+        'actionObjectTaxAddAfter',
+
+        // No shop content reads the zone table
+        'actionObjectZoneAddAfter',
+        'actionObjectZoneUpdateAfter',
+    ];
+
+    foreach ($unneededHooks as $hook) {
+        // A hook unknown to the shop has no id
+        if (Hook::getIdByName($hook)) {
+            $module->unregisterHook($hook);
+        }
+    }
+
     return (bool) $module->registerHook([
         'actionObjectCombinationAddAfter',
         'actionObjectCombinationUpdateAfter',
