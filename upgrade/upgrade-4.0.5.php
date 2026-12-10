@@ -27,7 +27,7 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
-function deleteFolderRecursively($folderPath)
+function eventbusUpgradeDeleteFolderRecursively($folderPath)
 {
     if (!is_dir($folderPath)) {
         return false;
@@ -40,7 +40,7 @@ function deleteFolderRecursively($folderPath)
         $filePath = $folderPath . DIRECTORY_SEPARATOR . $file;
 
         if (is_dir($filePath)) {
-            deleteFolderRecursively($filePath);
+            eventbusUpgradeDeleteFolderRecursively($filePath);
         } else {
             \unlink($filePath);
         }
@@ -119,14 +119,14 @@ function upgrade_module_4_0_5()
         \unlink(_PS_MODULE_DIR_ . 'ps_eventbus/src/Service/ProxyServiceInterface.php');
         \unlink(_PS_MODULE_DIR_ . 'ps_eventbus/src/Service/SpecificPriceService.php');
 
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/config/common');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Api/Post');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Builder');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Controller');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/DTO');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Decorator');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/DependencyInjection');
-        deleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Provider');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/config/common');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Api/Post');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Builder');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Controller');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/DTO');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Decorator');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/DependencyInjection');
+        eventbusUpgradeDeleteFolderRecursively(_PS_MODULE_DIR_ . 'ps_eventbus/src/Provider');
     } finally {
         return true;
     }
