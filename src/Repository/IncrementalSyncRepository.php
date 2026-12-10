@@ -138,7 +138,7 @@ class IncrementalSyncRepository extends AbstractRepository
 
         $this->query
             ->where('eis.lang_iso = "' . pSQL($langIso) . '"')
-            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where($this->getCurrentShopCondition())
             ->where('eis.type = "' . pSQL($shopContent) . '"')
             ->limit($limit)
         ;
@@ -164,7 +164,7 @@ class IncrementalSyncRepository extends AbstractRepository
 
         $this->query
             ->where('eis.lang_iso = "' . pSQL($langIso) . '"')
-            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where($this->getCurrentShopCondition())
             ->where('eis.type = "' . pSQL($type) . '"')
         ;
 
@@ -199,7 +199,7 @@ class IncrementalSyncRepository extends AbstractRepository
         $this->generateMinimalQuery(self::TABLE_NAME, 'eis');
 
         $this->query
-            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where($this->getCurrentShopCondition())
             ->where('eis.type = "' . pSQL($type) . '"')
         ;
         $this->query->select('COUNT(eis.type) as count');
@@ -219,5 +219,15 @@ class IncrementalSyncRepository extends AbstractRepository
             'type = "' . pSQL($type) . '"
             AND id_shop = ' . parent::getShopContext()->id
         );
+    }
+
+    /**
+     * @return string
+     *
+     * @throws \PrestaShopException
+     */
+    private function getCurrentShopCondition()
+    {
+        return 'eis.id_shop = "' . (int) parent::getShopContext()->id . '"';
     }
 }

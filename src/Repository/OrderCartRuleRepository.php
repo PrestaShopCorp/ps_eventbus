@@ -45,9 +45,7 @@ class OrderCartRuleRepository extends AbstractRepository implements RepositoryIn
     public function generateFullQuery($langIso, $withSelecParameters)
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'ocr');
-
-        // only the orders of the current shop
-        $this->query->innerJoin('orders', 'o', 'o.id_order = ocr.id_order AND o.id_shop = ' . (int) parent::getShopContext()->id);
+        $this->joinOrdersOfCurrentShop('ocr.id_order');
 
         if ($withSelecParameters) {
             $this->query
