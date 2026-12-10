@@ -43,16 +43,19 @@ class SyncRepository extends AbstractRepository
      * @param string $date
      * @param bool $fullSyncFinished
      * @param string $langIso
+     * @param int|null $remainingObjects objects left to send in the running full sync, null when unknown
      *
      * @return bool
      */
-    public function upsertTypeSync($type, $lastSeekKey, $date, $fullSyncFinished, $langIso = null)
+    public function upsertTypeSync($type, $lastSeekKey, $date, $fullSyncFinished, $langIso = null, $remainingObjects = null)
     {
         return $this->db->insert(
             self::TYPE_SYNC_TABLE_NAME,
             [
                 'type' => pSQL((string) $type),
                 'last_seek_key' => $lastSeekKey,
+                // an empty string is not a valid integer in strict mode, hence the raw NULL
+                'remaining_objects' => ['type' => 'sql', 'value' => $remainingObjects === null ? 'NULL' : (string) max(0, (int) $remainingObjects)],
                 'id_shop' => parent::getShopContext()->id,
                 'lang_iso' => pSQL((string) $langIso),
                 'full_sync_finished' => (int) $fullSyncFinished,
@@ -78,6 +81,7 @@ class SyncRepository extends AbstractRepository
             self::TYPE_SYNC_TABLE_NAME,
             [
                 'last_seek_key' => null,
+                'remaining_objects' => null,
                 'full_sync_finished' => 0,
                 'last_sync_date' => pSQL(DateHelper::toMySqlDateTime($date)),
             ],
@@ -112,6 +116,32 @@ class SyncRepository extends AbstractRepository
         $value = $this->db->getValue($this->query);
 
         return $value === false || $value === '' ? null : $value;
+    }
+
+    /**
+     * Returns the number of objects left to send in the running full sync of the (type, lang, shop),
+     * as stored after the previous page, or null when it has to be counted.
+     *
+     * @param string $type
+     * @param string|null $langIso
+     *
+     * @return int|null
+     */
+    public function getRemainingObjects($type, $langIso = null)
+    {
+        $this->generateMinimalQuery(self::TYPE_SYNC_TABLE_NAME, 'ets');
+
+        $this->query
+            ->where('ets.type = "' . pSQL($type) . '"')
+            ->where('ets.lang_iso = "' . pSQL((string) $langIso) . '"')
+            ->where('ets.id_shop = ' . parent::getShopContext()->id)
+        ;
+
+        $this->query->select('ets.remaining_objects');
+
+        $value = $this->db->getValue($this->query);
+
+        return $value === false || $value === null || $value === '' ? null : (int) $value;
     }
 
     /**

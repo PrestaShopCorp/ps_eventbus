@@ -47,11 +47,9 @@ class ProductSupplierRepository extends AbstractRepository implements Repository
         $this->generateMinimalQuery(self::TABLE_NAME, 'ps');
 
         // only the products associated with the current shop
-        if ($this->isMultishop()) {
-            $this->query
-                ->innerJoin('product_shop', 'pshop', 'pshop.id_product = ps.id_product')
-                ->where('pshop.id_shop = ' . (int) parent::getShopContext()->id);
-        }
+        $this->query
+            ->innerJoin('product_shop', 'pshop', 'pshop.id_product = ps.id_product')
+            ->where('pshop.id_shop = ' . (int) parent::getShopContext()->id);
 
         if ($withSelecParameters) {
             $this->query
