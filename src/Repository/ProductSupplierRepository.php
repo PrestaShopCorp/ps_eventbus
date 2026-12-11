@@ -47,8 +47,12 @@ class ProductSupplierRepository extends AbstractRepository implements Repository
         $this->generateMinimalQuery(self::TABLE_NAME, 'ps');
 
         // only the products associated with the current shop
+        // on a page, the shop is checked for each row by primary key: starting from the products of the shop
+        // sorts them all, and the index on id_shop reads every product of the shop for each row
+        $join = $withSelecParameters ? 'STRAIGHT_JOIN `' . _DB_PREFIX_ . 'product_shop` pshop FORCE INDEX (PRIMARY)' : 'INNER JOIN `' . _DB_PREFIX_ . 'product_shop` pshop';
+
         $this->query
-            ->innerJoin('product_shop', 'pshop', 'pshop.id_product = ps.id_product')
+            ->join($join . ' ON pshop.id_product = ps.id_product')
             ->where('pshop.id_shop = ' . (int) parent::getShopContext()->id);
 
         if ($withSelecParameters) {

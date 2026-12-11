@@ -101,14 +101,22 @@ abstract class AbstractRepository
      * Restrict the query to the rows whose order belongs to the current shop.
      *
      * @param string $orderIdColumn column of the query holding the order id, e.g. 'oc.id_order'
+     * @param bool $collectionFirst true for a page query: the collection is read before the orders
      *
      * @return void
      *
      * @throws \PrestaShopException
      */
-    protected function joinOrdersOfCurrentShop($orderIdColumn)
+    protected function joinOrdersOfCurrentShop($orderIdColumn, $collectionFirst = false)
     {
-        $this->query->innerJoin('orders', 'o', 'o.id_order = ' . $orderIdColumn . ' AND o.id_shop = ' . (int) $this->getShopContext()->id);
+        $on = 'o.id_order = ' . $orderIdColumn . ' AND o.id_shop = ' . (int) $this->getShopContext()->id;
+
+        if ($collectionFirst) {
+            // a page is read in primary key order: starting from the orders of the shop sorts the whole collection
+            $this->query->join('STRAIGHT_JOIN `' . _DB_PREFIX_ . 'orders` o ON ' . $on);
+        } else {
+            $this->query->innerJoin('orders', 'o', $on);
+        }
     }
 
     /**

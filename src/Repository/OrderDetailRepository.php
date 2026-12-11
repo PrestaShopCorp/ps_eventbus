@@ -57,8 +57,9 @@ class OrderDetailRepository extends AbstractRepository implements RepositoryInte
 
         $this->generateMinimalQuery(self::TABLE_NAME, 'od');
 
+        $this->joinOrdersOfCurrentShop('od.id_order', $withSelecParameters);
+
         $this->query
-            ->innerJoin('orders', 'o', 'od.id_order = o.id_order AND o.id_shop = ' . (int) $context->shop->id)
             ->leftJoin('product_shop', 'ps', 'od.product_id = ps.id_product AND ps.id_shop = ' . (int) $context->shop->id)
             ->leftJoin('currency', 'c', 'c.id_currency = o.id_currency')
             ->leftJoin('lang', 'l', 'o.id_lang = l.id_lang')
@@ -108,15 +109,44 @@ class OrderDetailRepository extends AbstractRepository implements RepositoryInte
      */
     public function retrieveContentsForFull($lastSeekKey, $limit, $langIso)
     {
+        // Two-step pagination: the refunds join cannot use an index, which made the page sort every order detail
+        $orderDetailIds = $this->getFullSyncPageOrderDetailIds($lastSeekKey, (int) $limit);
+
         $this->generateFullQuery($langIso, true);
+
+        // -1 when the page is empty: the query still runs, which the explain_sql debug mode relies on
+        $this->query->where('od.id_order_detail IN (' . implode(',', $orderDetailIds ?: [-1]) . ')');
+
+        return $this->runQuery();
+    }
+
+    /**
+     * Ids of the order details of a full sync page, read in primary key order.
+     *
+     * @param string|null $lastSeekKey
+     * @param int $limit
+     *
+     * @return int[]
+     *
+     * @throws \PrestaShopException
+     * @throws \PrestaShopDatabaseException
+     */
+    private function getFullSyncPageOrderDetailIds($lastSeekKey, $limit)
+    {
+        $this->generateMinimalQuery(self::TABLE_NAME, 'od');
+        $this->joinOrdersOfCurrentShop('od.id_order', true);
+
+        $this->query
+            ->select('od.id_order_detail')
+            ->orderBy('od.id_order_detail ASC')
+            ->limit($limit)
+        ;
 
         if ($lastSeekKey !== null) {
             $this->query->where('od.id_order_detail > ' . (int) $lastSeekKey);
         }
 
-        $this->query->limit((int) $limit);
-
-        return $this->runQuery();
+        return array_map('intval', array_column($this->runQuery(true), 'id_order_detail'));
     }
 
     /**

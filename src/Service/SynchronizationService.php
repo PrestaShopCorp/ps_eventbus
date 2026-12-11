@@ -124,11 +124,20 @@ class SynchronizationService
         }
 
         $lastSeekKey = $this->syncRepository->getLastSeekKey($shopContent, $langIso);
+        // without a seek key the full sync starts: whatever was stored belongs to a previous run
+        $storedRemainingObjects = $lastSeekKey === null ? null : $this->syncRepository->getRemainingObjects($shopContent, $langIso);
 
         $page = $shopContentApiService->getContentsForFull($lastSeekKey, $limit, $langIso);
         $data = $page['rows'];
         $newSeekKey = $page['lastSeekKey'] !== null ? $page['lastSeekKey'] : $lastSeekKey;
-        $remainingObjects = (int) $shopContentApiService->getFullSyncContentLeft($newSeekKey, $langIso);
+
+        $remainingObjects = $this->estimateRemainingObjects($storedRemainingObjects, count($data));
+
+        if ($remainingObjects === null) {
+            $remainingObjects = (int) $shopContentApiService->getFullSyncContentLeft($newSeekKey, $langIso);
+        }
+
+        $remainingObjectsToStore = $remainingObjects;
 
         CommonService::convertDateFormat($data);
 
@@ -136,19 +145,51 @@ class SynchronizationService
             $response = $this->cloudSyncClient->upload($jobId, $data, $startTime, true);
 
             if ($response['httpCode'] != 201) {
+                // the page will be sent again: what was stored before it is still true
                 $newSeekKey = $lastSeekKey;
-                $remainingObjects = max($remainingObjects, 1);
+                $remainingObjectsToStore = $storedRemainingObjects;
+                $remainingObjects = max($storedRemainingObjects !== null ? $storedRemainingObjects : $remainingObjects, 1);
             }
         }
 
         $fullSyncFinished = $remainingObjects <= 0;
 
-        $this->syncRepository->upsertTypeSync($shopContent, $fullSyncFinished ? null : $newSeekKey, $dateNow, $fullSyncFinished, $langIso);
+        $this->syncRepository->upsertTypeSync(
+            $shopContent,
+            $fullSyncFinished ? null : $newSeekKey,
+            $dateNow,
+            $fullSyncFinished,
+            $langIso,
+            $fullSyncFinished ? null : $remainingObjectsToStore
+        );
 
         $reportedRemaining = $fullSyncFinished ? 0 : $remainingObjects;
         $reportedRemaining += $this->incrementalSyncRepository->getRemainingIncrementalObjects($shopContent, $langIso);
 
         return $this->returnSyncResponse($data, $response, $reportedRemaining);
+    }
+
+    /**
+     * Number of objects left to send after a full sync page, from the number stored after the previous page.
+     *
+     * Counting the remaining objects is slow on large tables, so it is not done on every page. The estimate
+     * ignores the objects created or deleted since the count, hence null (count again) as soon as it says
+     * that nothing is left: the full sync only ends on a real count.
+     *
+     * @param int|null $storedRemainingObjects objects left before this page, null when never counted
+     * @param int $sentObjects objects of this page
+     *
+     * @return int|null null when the remaining objects have to be counted
+     */
+    public function estimateRemainingObjects($storedRemainingObjects, $sentObjects)
+    {
+        if ($storedRemainingObjects === null || $sentObjects <= 0) {
+            return null;
+        }
+
+        $remainingObjects = (int) $storedRemainingObjects - (int) $sentObjects;
+
+        return $remainingObjects > 0 ? $remainingObjects : null;
     }
 
     /**

@@ -44,30 +44,7 @@ class StockMovementRepository extends AbstractRepository implements RepositoryIn
      */
     public function generateFullQuery($langIso, $withSelecParameters)
     {
-        $this->generateMinimalQuery(self::TABLE_NAME, 'sm');
-
-        $langId = (int) \Language::getIdByIso($langIso);
-
-        $this->query
-            ->innerJoin('stock_mvt_reason', 'smr', 'sm.id_stock_mvt_reason = smr.id_stock_mvt_reason')
-            ->innerJoin('stock_mvt_reason_lang', 'smrl', 'sm.id_stock_mvt_reason = smrl.id_stock_mvt_reason AND smrl.id_lang = ' . $langId);
-
-        /*
-         * Since the stock management of PrestaShop 1.7.2, id_stock is the id of a stock_available row, which belongs
-         * to a shop, or to a shop group when the group shares its stock. Before, it pointed to a warehouse stock.
-         */
-        if (defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.2.0', '>=')) {
-            $shop = parent::getShopContext();
-
-            $this->query->innerJoin(
-                'stock_available',
-                'sa',
-                'sa.id_stock_available = sm.id_stock AND (
-                    sa.id_shop = ' . (int) $shop->id . '
-                    OR (sa.id_shop = 0 AND sa.id_shop_group = ' . (int) $shop->id_shop_group . ')
-                )'
-            );
-        }
+        $this->generateFilteredQuery($langIso, false);
 
         if ($withSelecParameters) {
             $this->query
@@ -108,15 +85,83 @@ class StockMovementRepository extends AbstractRepository implements RepositoryIn
      */
     public function retrieveContentsForFull($lastSeekKey, $limit, $langIso)
     {
+        // Two-step pagination: with its joins, the page query sorted every stock movement
+        $stockMovementIds = $this->getFullSyncPageStockMovementIds($lastSeekKey, (int) $limit, $langIso);
+
         $this->generateFullQuery($langIso, true);
+
+        // -1 when the page is empty: the query still runs, which the explain_sql debug mode relies on
+        $this->query->where('sm.id_stock_mvt IN (' . implode(',', $stockMovementIds ?: [-1]) . ')');
+
+        return $this->runQuery();
+    }
+
+    /**
+     * The stock movements of the current shop, without what is selected or sorted.
+     *
+     * @param string $langIso
+     * @param bool $collectionFirst true to read the stock movements before the tables they are joined to
+     *
+     * @return void
+     *
+     * @throws \PrestaShopException
+     */
+    private function generateFilteredQuery($langIso, $collectionFirst)
+    {
+        $this->generateMinimalQuery(self::TABLE_NAME, 'sm');
+
+        $langId = (int) \Language::getIdByIso($langIso);
+        $join = ($collectionFirst ? 'STRAIGHT_JOIN' : 'INNER JOIN') . ' `' . _DB_PREFIX_;
+        // without the index, the few reasons are joined through a buffer, which loses the primary key order
+        $lookup = $collectionFirst ? ' FORCE INDEX (PRIMARY)' : '';
+
+        $this->query
+            ->join($join . 'stock_mvt_reason` smr' . $lookup . ' ON sm.id_stock_mvt_reason = smr.id_stock_mvt_reason')
+            ->join($join . 'stock_mvt_reason_lang` smrl' . $lookup . ' ON sm.id_stock_mvt_reason = smrl.id_stock_mvt_reason AND smrl.id_lang = ' . $langId);
+
+        /*
+         * Since the stock management of PrestaShop 1.7.2, id_stock is the id of a stock_available row, which belongs
+         * to a shop, or to a shop group when the group shares its stock. Before, it pointed to a warehouse stock.
+         */
+        if (defined('_PS_VERSION_') && version_compare(_PS_VERSION_, '1.7.2.0', '>=')) {
+            $shop = parent::getShopContext();
+
+            $this->query->join(
+                $join . 'stock_available` sa ON sa.id_stock_available = sm.id_stock AND (
+                    sa.id_shop = ' . (int) $shop->id . '
+                    OR (sa.id_shop = 0 AND sa.id_shop_group = ' . (int) $shop->id_shop_group . ')
+                )'
+            );
+        }
+    }
+
+    /**
+     * Ids of the stock movements of a full sync page, read in primary key order.
+     *
+     * @param string|null $lastSeekKey
+     * @param int $limit
+     * @param string $langIso
+     *
+     * @return int[]
+     *
+     * @throws \PrestaShopException
+     * @throws \PrestaShopDatabaseException
+     */
+    private function getFullSyncPageStockMovementIds($lastSeekKey, $limit, $langIso)
+    {
+        $this->generateFilteredQuery($langIso, true);
+
+        $this->query
+            ->select('sm.id_stock_mvt')
+            ->orderBy('sm.id_stock_mvt ASC')
+            ->limit($limit)
+        ;
 
         if ($lastSeekKey !== null) {
             $this->query->where('sm.id_stock_mvt > ' . (int) $lastSeekKey);
         }
 
-        $this->query->limit((int) $limit);
-
-        return $this->runQuery();
+        return array_map('intval', array_column($this->runQuery(true), 'id_stock_mvt'));
     }
 
     /**
