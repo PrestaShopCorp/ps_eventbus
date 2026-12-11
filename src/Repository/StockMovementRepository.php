@@ -88,13 +88,10 @@ class StockMovementRepository extends AbstractRepository implements RepositoryIn
         // Two-step pagination: with its joins, the page query sorted every stock movement
         $stockMovementIds = $this->getFullSyncPageStockMovementIds($lastSeekKey, (int) $limit, $langIso);
 
-        if (empty($stockMovementIds)) {
-            return [];
-        }
-
         $this->generateFullQuery($langIso, true);
 
-        $this->query->where('sm.id_stock_mvt IN (' . implode(',', $stockMovementIds) . ')');
+        // -1 when the page is empty: the query still runs, which the explain_sql debug mode relies on
+        $this->query->where('sm.id_stock_mvt IN (' . implode(',', $stockMovementIds ?: [-1]) . ')');
 
         return $this->runQuery();
     }

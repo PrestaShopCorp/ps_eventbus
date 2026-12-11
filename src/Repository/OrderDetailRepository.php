@@ -112,13 +112,10 @@ class OrderDetailRepository extends AbstractRepository implements RepositoryInte
         // Two-step pagination: the refunds join cannot use an index, which made the page sort every order detail
         $orderDetailIds = $this->getFullSyncPageOrderDetailIds($lastSeekKey, (int) $limit);
 
-        if (empty($orderDetailIds)) {
-            return [];
-        }
-
         $this->generateFullQuery($langIso, true);
 
-        $this->query->where('od.id_order_detail IN (' . implode(',', $orderDetailIds) . ')');
+        // -1 when the page is empty: the query still runs, which the explain_sql debug mode relies on
+        $this->query->where('od.id_order_detail IN (' . implode(',', $orderDetailIds ?: [-1]) . ')');
 
         return $this->runQuery();
     }
