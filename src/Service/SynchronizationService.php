@@ -101,12 +101,12 @@ class SynchronizationService
      * @@throws PrestaShopDatabaseException|EnvVarException|ApiException
      */
     public function sendFullSync(
-        string $shopContent,
-        string $jobId,
-        string $langIso,
-        int $limit,
-        int $startTime,
-        string $dateNow
+        $shopContent,
+        $jobId,
+        $langIso,
+        $limit,
+        $startTime,
+        $dateNow
     ) {
         $response = [];
 
@@ -163,11 +163,11 @@ class SynchronizationService
      * @@throws PrestaShopDatabaseException|EnvVarException
      */
     public function sendIncrementalSync(
-        string $shopContent,
-        string $jobId,
-        string $langIso,
-        int $limit,
-        int $startTime
+        $shopContent,
+        $jobId,
+        $langIso,
+        $limit,
+        $startTime
     ) {
         $response = [];
 
@@ -256,11 +256,11 @@ class SynchronizationService
         }
 
         /*
-         * randomly check if outbox for this shop-content contain more of 100k entries.
-         * When random number == 10, we count number of entry exist in database for this specific shop content
-         * If count > 100 000, we removed all entry corresponding to this shop content, and we enable full sync for this
+         * Once in INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD calls, count the outbox entries of the first shop content.
+         * Above INCREMENTAL_SYNC_MAX_TABLE_SIZE, purge them and reset the full sync of that content.
+         * Count, purge and reset all span every language of the current shop only.
          */
-        if (mt_rand() % Config::INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD == 0) {
+        if ($this->shouldCheckOutboxSize()) {
             foreach ($contentTypesWithIds as $contentType => $contentIds) {
                 $count = $this->incrementalSyncRepository->getIncrementalSyncObjectCountByType($contentType);
 
@@ -268,17 +268,11 @@ class SynchronizationService
                     $hasDeleted = $this->incrementalSyncRepository->removeIncrementaSyncObjectByType($contentType);
 
                     if ($hasDeleted) {
-                        $this->syncRepository->upsertTypeSync(
-                            $contentType,
-                            null,
-                            $createdAt,
-                            false,
-                            $this->languagesService->getDefaultLanguageIsoCode()
-                        );
+                        $this->syncRepository->resetFullSyncByType($contentType, $createdAt);
                     }
                 }
 
-                return;
+                break;
             }
         }
 
@@ -319,6 +313,17 @@ class SynchronizationService
         if (!empty($contentToInsert)) {
             $this->incrementalSyncRepository->insertIncrementalObject($contentToInsert);
         }
+    }
+
+    /**
+     * Samples the calls that check the outbox size: counting it on every event would be too costly.
+     * Not security-sensitive.
+     *
+     * @return bool
+     */
+    protected function shouldCheckOutboxSize()
+    {
+        return mt_rand() % Config::INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD == 0; // NOSONAR
     }
 
     /**

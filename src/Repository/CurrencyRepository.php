@@ -46,6 +46,8 @@ class CurrencyRepository extends AbstractRepository implements RepositoryInterfa
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'c');
 
+        $this->query->innerJoin('currency_shop', 'cs', 'cs.id_currency = c.id_currency AND cs.id_shop = ' . (int) parent::getShopContext()->id);
+
         if ($this->isCurrencyLangAvailable()) {
             $this->query->innerJoin('currency_lang', 'cl', 'cl.id_currency = c.id_currency');
         }

@@ -5,13 +5,14 @@ env:
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 jobs:
   php-linter:
     name: PHP Syntax check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       matrix:
         php_version: ["5.6", "7.1", "7.2", "7.3", "7.4", "8.0", "8.1", "8.2"]
@@ -28,6 +29,7 @@ jobs:
     name: Composer validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,6 +40,7 @@ jobs:
     name: PHP-CS-FIXER
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,6 +56,7 @@ jobs:
     name: PHPStan
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +81,7 @@ jobs:
     name: PHP Unit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -92,11 +97,11 @@ jobs:
     name: E2E Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       fail-fast: false
       matrix:
-        ps_version: ["1.6.1.11", "1.7.8.10", "8.1.7"]
+        ps_version: ["1.6.1.11", "1.6.1.11-5.6-nginx", "1.7.8.10", "8.1.7"]
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
@@ -150,7 +155,7 @@ jobs:
     name: Lint E2E tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ !github.event.pull_request.draft }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4

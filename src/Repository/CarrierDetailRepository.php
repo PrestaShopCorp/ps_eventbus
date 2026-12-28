@@ -76,6 +76,7 @@ class CarrierDetailRepository extends AbstractRepository implements RepositoryIn
 
         // minimal query for countable query
         $this->query
+            ->innerJoin('carrier_shop', 'cas', 'cas.id_carrier = ca.id_carrier AND cas.id_shop = ' . (int) parent::getShopContext()->id)
             ->join('INNER JOIN TEMP_TABLE_latest_delivery_prices ldp ON ca.id_carrier = ldp.id_carrier')
             ->innerJoin('delivery', 'd', 'ca.id_carrier = d.id_carrier AND d.id_zone IS NOT NULL')
             ->innerJoin('country', 'co', 'd.id_zone = co.id_zone AND co.iso_code IS NOT NULL AND co.active = 1')

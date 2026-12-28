@@ -26,6 +26,8 @@
 
 namespace PrestaShop\Module\PsEventbus\Repository;
 
+use PrestaShop\Module\PsEventbus\Helper\DateHelper;
+
 if (!defined('_PS_VERSION_')) {
     exit;
 }
@@ -54,11 +56,35 @@ class SyncRepository extends AbstractRepository
                 'id_shop' => parent::getShopContext()->id,
                 'lang_iso' => pSQL((string) $langIso),
                 'full_sync_finished' => (int) $fullSyncFinished,
-                'last_sync_date' => pSQL($date),
+                'last_sync_date' => pSQL(DateHelper::toMySqlDateTime($date)),
             ],
             false,
             true,
             \Db::ON_DUPLICATE_KEY
+        );
+    }
+
+    /**
+     * Restarts the full sync of a type for every language of the current shop.
+     *
+     * @param string $type
+     * @param string $date
+     *
+     * @return bool
+     */
+    public function resetFullSyncByType($type, $date)
+    {
+        return $this->db->update(
+            self::TYPE_SYNC_TABLE_NAME,
+            [
+                'last_seek_key' => null,
+                'full_sync_finished' => 0,
+                'last_sync_date' => pSQL(DateHelper::toMySqlDateTime($date)),
+            ],
+            'type = "' . pSQL((string) $type) . '"
+            AND id_shop = ' . parent::getShopContext()->id,
+            0,
+            true
         );
     }
 
@@ -102,7 +128,7 @@ class SyncRepository extends AbstractRepository
             self::JOB_TABLE_NAME,
             [
                 'job_id' => pSQL($jobId),
-                'created_at' => pSQL($date),
+                'created_at' => pSQL(DateHelper::toMySqlDateTime($date)),
             ]
         );
     }

@@ -27,6 +27,7 @@
 namespace PrestaShop\Module\PsEventbus\Repository;
 
 use PrestaShop\Module\PsEventbus\Handler\ErrorHandler\ErrorHandler;
+use PrestaShop\Module\PsEventbus\Helper\DateHelper;
 
 if (!defined('_PS_VERSION_')) {
     exit;
@@ -68,8 +69,7 @@ class IncrementalSyncRepository extends AbstractRepository
             $query = 'INSERT INTO `' . _DB_PREFIX_ . self::TABLE_NAME . '` (type, id_object, id_shop, lang_iso, action, created_at) VALUES ';
 
             foreach ($arrayOfData as $currenData) {
-                $dateTime = new \DateTime($currenData['created_at']);
-                $date = $dateTime->format('Y-m-d H:i:s');
+                $date = DateHelper::toMySqlDateTime($currenData['created_at']);
 
                 $query .= "(
                     '{$this->db->escape($currenData['type'])}',
@@ -138,7 +138,7 @@ class IncrementalSyncRepository extends AbstractRepository
 
         $this->query
             ->where('eis.lang_iso = "' . pSQL($langIso) . '"')
-            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where($this->getCurrentShopCondition())
             ->where('eis.type = "' . pSQL($shopContent) . '"')
             ->limit($limit)
         ;
@@ -164,7 +164,7 @@ class IncrementalSyncRepository extends AbstractRepository
 
         $this->query
             ->where('eis.lang_iso = "' . pSQL($langIso) . '"')
-            ->where('eis.id_shop = "' . parent::getShopContext()->id . '"')
+            ->where($this->getCurrentShopCondition())
             ->where('eis.type = "' . pSQL($type) . '"')
         ;
 
@@ -198,7 +198,10 @@ class IncrementalSyncRepository extends AbstractRepository
     {
         $this->generateMinimalQuery(self::TABLE_NAME, 'eis');
 
-        $this->query->where('eis.type = "' . psql($type) . '"');
+        $this->query
+            ->where($this->getCurrentShopCondition())
+            ->where('eis.type = "' . pSQL($type) . '"')
+        ;
         $this->query->select('COUNT(eis.type) as count');
 
         return (int) $this->db->getValue($this->query);
@@ -213,7 +216,18 @@ class IncrementalSyncRepository extends AbstractRepository
     {
         return $this->db->delete(
             self::TABLE_NAME,
-            'type = "' . pSQL($type) . '"'
+            'type = "' . pSQL($type) . '"
+            AND id_shop = ' . parent::getShopContext()->id
         );
+    }
+
+    /**
+     * @return string
+     *
+     * @throws \PrestaShopException
+     */
+    private function getCurrentShopCondition()
+    {
+        return 'eis.id_shop = "' . (int) parent::getShopContext()->id . '"';
     }
 }

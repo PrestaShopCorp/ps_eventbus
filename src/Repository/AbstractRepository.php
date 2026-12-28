@@ -98,6 +98,20 @@ abstract class AbstractRepository
     }
 
     /**
+     * Restrict the query to the rows whose order belongs to the current shop.
+     *
+     * @param string $orderIdColumn column of the query holding the order id, e.g. 'oc.id_order'
+     *
+     * @return void
+     *
+     * @throws \PrestaShopException
+     */
+    protected function joinOrdersOfCurrentShop($orderIdColumn)
+    {
+        $this->query->innerJoin('orders', 'o', 'o.id_order = ' . $orderIdColumn . ' AND o.id_shop = ' . (int) $this->getShopContext()->id);
+    }
+
+    /**
      * @param bool $disableCurrentExplain
      *
      * @return array<mixed>
@@ -175,5 +189,19 @@ abstract class AbstractRepository
         $parts = explode('-', $seekKey, 2);
 
         return [(int) $parts[0], isset($parts[1]) ? (int) $parts[1] : 0];
+    }
+
+    /**
+     * @param array<mixed> $contentIds composite ids "a-b"
+     *
+     * @return string comma-separated distinct first components, "-1" when empty
+     */
+    protected function getCompositeIdsFirstComponents($contentIds)
+    {
+        $ids = array_unique(array_map(function ($contentId) {
+            return $this->decodeCompositeSeekKey((string) $contentId)[0];
+        }, $contentIds));
+
+        return $ids ? implode(',', $ids) : '-1';
     }
 }
