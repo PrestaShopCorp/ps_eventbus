@@ -14,18 +14,79 @@ use PrestaShop\Module\PsEventbus\Service\SynchronizationService;
 
 class SynchronizationServiceTest extends TestCase
 {
+    /**
+     * @var array<int, array<string, mixed>>
+     */
+    private $insertedRows = [];
+
+    /**
+     * @var string[]
+     */
+    private $fullSyncReset = [];
+
     public function testRecordsTheEventWhenTheSizeCheckRuns()
     {
-        $insertedRows = [];
+        $incrementalSyncRepository = $this->createIncrementalSyncRepository(10);
+        $incrementalSyncRepository->expects($this->never())->method('removeIncrementaSyncObjectByType');
 
+        $this->assertSame(
+            [[Config::COLLECTION_CARTS, 7], [Config::COLLECTION_CART_PRODUCTS, 7]],
+            $this->insertWhileTheSizeCheckRuns($incrementalSyncRepository)
+        );
+    }
+
+    public function testKeepsTheOutboxAtTheCap()
+    {
+        $incrementalSyncRepository = $this->createIncrementalSyncRepository(Config::INCREMENTAL_SYNC_MAX_TABLE_SIZE);
+        $incrementalSyncRepository->expects($this->never())->method('removeIncrementaSyncObjectByType');
+
+        $this->insertWhileTheSizeCheckRuns($incrementalSyncRepository);
+
+        $this->assertSame([], $this->fullSyncReset);
+    }
+
+    public function testPurgesAndResetsTheFullSyncAboveTheCap()
+    {
+        $incrementalSyncRepository = $this->createIncrementalSyncRepository(Config::INCREMENTAL_SYNC_MAX_TABLE_SIZE + 1);
+        $incrementalSyncRepository->expects($this->once())
+            ->method('removeIncrementaSyncObjectByType')
+            ->with(Config::COLLECTION_CARTS)
+            ->willReturn(true);
+
+        $this->insertWhileTheSizeCheckRuns($incrementalSyncRepository);
+
+        $this->assertSame([Config::COLLECTION_CARTS], $this->fullSyncReset);
+    }
+
+    /**
+     * @param int $outboxSize
+     *
+     * @return IncrementalSyncRepository&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function createIncrementalSyncRepository($outboxSize)
+    {
+        $incrementalSyncRepository = $this->createMock(IncrementalSyncRepository::class);
+        $incrementalSyncRepository->method('getIncrementalSyncObjectCountByType')->willReturn($outboxSize);
+        $incrementalSyncRepository->method('insertIncrementalObject')->willReturnCallback(function (array $rows) {
+            $this->insertedRows = array_merge($this->insertedRows, $rows);
+        });
+
+        return $incrementalSyncRepository;
+    }
+
+    /**
+     * @param IncrementalSyncRepository $incrementalSyncRepository
+     *
+     * @return array<int, array<int, mixed>> [type, id_object] of the recorded rows
+     */
+    private function insertWhileTheSizeCheckRuns($incrementalSyncRepository)
+    {
         $syncRepository = $this->createMock(SyncRepository::class);
         $syncRepository->method('isFullSyncDoneForThisTypeSync')->willReturn(true);
+        $syncRepository->method('resetFullSyncByType')->willReturnCallback(function ($type) {
+            $this->fullSyncReset[] = $type;
 
-        $incrementalSyncRepository = $this->createMock(IncrementalSyncRepository::class);
-        $incrementalSyncRepository->method('getIncrementalSyncObjectCountByType')->willReturn(10);
-        $incrementalSyncRepository->expects($this->never())->method('removeIncrementaSyncObjectByType');
-        $incrementalSyncRepository->method('insertIncrementalObject')->willReturnCallback(function (array $rows) use (&$insertedRows) {
-            $insertedRows = array_merge($insertedRows, $rows);
+            return true;
         });
 
         $languagesService = $this->createMock(LanguagesService::class);
@@ -52,11 +113,8 @@ class SynchronizationServiceTest extends TestCase
             false
         );
 
-        $this->assertSame(
-            [[Config::COLLECTION_CARTS, 7], [Config::COLLECTION_CART_PRODUCTS, 7]],
-            array_map(function (array $row) {
-                return [$row['type'], $row['id_object']];
-            }, $insertedRows)
-        );
+        return array_map(function (array $row) {
+            return [$row['type'], $row['id_object']];
+        }, $this->insertedRows);
     }
 }

@@ -35,36 +35,36 @@ function upgrade_module_4_0_0()
     $db = Db::getInstance();
 
     // Retirer les doublons de la table type sync
-    if (!removeDuplicateEntryFromTypeSyncTable($db)) {
+    if (!eventbusUpgradeRemoveDuplicateEntryFromTypeSyncTable($db)) {
         throw new PrestaShopException('Failed to remove duplicate entry from eventbus_type_sync.');
     }
 
     // Ajouter la clé primaire
-    if (!addPrimaryKeyToTypeSyncTable($db)) {
+    if (!eventbusUpgradeAddPrimaryKeyToTypeSyncTable($db)) {
         throw new PrestaShopException('Failed to add primary key to eventbus_type_sync.');
     }
 
     // Ajouter la colonne action
-    if (!addActionToIncrementalSyncTable($db)) {
+    if (!eventbusUpgradeAddActionToIncrementalSyncTable($db)) {
         throw new PrestaShopException("Failed to add 'action' column to eventbus_incremental_sync.");
     }
 
     // Migrer les données
-    if (!migrateDeleteTableToIncremantalTable($db)) {
+    if (!eventbusUpgradeMigrateDeleteTableToIncremantalTable($db)) {
         throw new PrestaShopException('Failed to migrate data to eventbus_incremental_sync.');
     }
 
     // relancer une full sync pour products (erreurs de synchro par le passé)
-    if (!resetProductFullSync($db)) {
+    if (!eventbusUpgradeResetProductFullSync($db)) {
         throw new PrestaShopException('Failed to migrate data to eventbus_incremental_sync.');
     }
 
     return true;
 }
 
-function removeDuplicateEntryFromTypeSyncTable($db)
+function eventbusUpgradeRemoveDuplicateEntryFromTypeSyncTable($db)
 {
-    if (tableTypeSyncAlreadyMigrated($db)) {
+    if (eventbusUpgradeTableTypeSyncAlreadyMigrated($db)) {
         return true;
     }
 
@@ -120,9 +120,9 @@ function removeDuplicateEntryFromTypeSyncTable($db)
     return true;
 }
 
-function addPrimaryKeyToTypeSyncTable($db)
+function eventbusUpgradeAddPrimaryKeyToTypeSyncTable($db)
 {
-    if (tableTypeSyncAlreadyMigrated($db)) {
+    if (eventbusUpgradeTableTypeSyncAlreadyMigrated($db)) {
         return true;
     }
 
@@ -132,7 +132,7 @@ function addPrimaryKeyToTypeSyncTable($db)
     return (bool) $db->query($editTypeSyncTable);
 }
 
-function addActionToIncrementalSyncTable($db)
+function eventbusUpgradeAddActionToIncrementalSyncTable($db)
 {
     // Check if the 'action' column exists in the table, if column not exist, this migration script aren't executed before
     $checkColumnQuery = 'SHOW COLUMNS FROM `' . _DB_PREFIX_ . "eventbus_incremental_sync` LIKE 'action';";
@@ -152,7 +152,7 @@ function addActionToIncrementalSyncTable($db)
     return true; // Column already exists, no need to alter
 }
 
-function migrateDeleteTableToIncremantalTable($db)
+function eventbusUpgradeMigrateDeleteTableToIncremantalTable($db)
 {
     // check if 'ps_eventbus_deleted_objects' exist
     $checkDeletedTableExistsQuery = "SHOW TABLES LIKE '" . _DB_PREFIX_ . "eventbus_deleted_objects'";
@@ -197,7 +197,7 @@ function migrateDeleteTableToIncremantalTable($db)
     return (bool) $db->query($dropDeletedTable);
 }
 
-function tableTypeSyncAlreadyMigrated($db)
+function eventbusUpgradeTableTypeSyncAlreadyMigrated($db)
 {
     // Check if the primary key exists by inspecting the indexes
     $checkPrimaryKeyQuery = 'SHOW INDEXES FROM `' . _DB_PREFIX_ . "eventbus_type_sync` WHERE Key_name = 'PRIMARY';";
@@ -206,7 +206,7 @@ function tableTypeSyncAlreadyMigrated($db)
     return $db->executeS($checkPrimaryKeyQuery);
 }
 
-function resetProductFullSync($db)
+function eventbusUpgradeResetProductFullSync($db)
 {
     $resetProductFullSyncQuery = 'DELETE FROM `' . _DB_PREFIX_ . "eventbus_type_sync` WHERE type = 'products'";
 

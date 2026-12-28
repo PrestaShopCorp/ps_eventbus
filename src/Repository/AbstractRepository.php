@@ -98,6 +98,20 @@ abstract class AbstractRepository
     }
 
     /**
+     * Restrict the query to the rows whose order belongs to the current shop.
+     *
+     * @param string $orderIdColumn column of the query holding the order id, e.g. 'oc.id_order'
+     *
+     * @return void
+     *
+     * @throws \PrestaShopException
+     */
+    protected function joinOrdersOfCurrentShop($orderIdColumn)
+    {
+        $this->query->innerJoin('orders', 'o', 'o.id_order = ' . $orderIdColumn . ' AND o.id_shop = ' . (int) $this->getShopContext()->id);
+    }
+
+    /**
      * @param bool $disableCurrentExplain
      *
      * @return array<mixed>

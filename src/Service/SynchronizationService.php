@@ -257,8 +257,8 @@ class SynchronizationService
 
         /*
          * Once in INCREMENTAL_SYNC_TABLE_SIZE_CHECK_MOD calls, count the outbox entries of the first shop content.
-         * Above INCREMENTAL_SYNC_MAX_TABLE_SIZE, purge them and reset the full sync of that content for the current
-         * shop and default language, so the event is not recorded for that pair. It is still recorded for the rest.
+         * Above INCREMENTAL_SYNC_MAX_TABLE_SIZE, purge them and reset the full sync of that content.
+         * Count, purge and reset all span every language of the current shop only.
          */
         if ($this->shouldCheckOutboxSize()) {
             foreach ($contentTypesWithIds as $contentType => $contentIds) {
@@ -268,13 +268,7 @@ class SynchronizationService
                     $hasDeleted = $this->incrementalSyncRepository->removeIncrementaSyncObjectByType($contentType);
 
                     if ($hasDeleted) {
-                        $this->syncRepository->upsertTypeSync(
-                            $contentType,
-                            null,
-                            $createdAt,
-                            false,
-                            $this->languagesService->getDefaultLanguageIsoCode()
-                        );
+                        $this->syncRepository->resetFullSyncByType($contentType, $createdAt);
                     }
                 }
 

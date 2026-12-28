@@ -58,7 +58,7 @@ class OrderDetailRepository extends AbstractRepository implements RepositoryInte
         $this->generateMinimalQuery(self::TABLE_NAME, 'od');
 
         $this->query
-            ->innerJoin('orders', 'o', 'od.id_order = o.id_order')
+            ->innerJoin('orders', 'o', 'od.id_order = o.id_order AND o.id_shop = ' . (int) $context->shop->id)
             ->leftJoin('product_shop', 'ps', 'od.product_id = ps.id_product AND ps.id_shop = ' . (int) $context->shop->id)
             ->leftJoin('currency', 'c', 'c.id_currency = o.id_currency')
             ->leftJoin('lang', 'l', 'o.id_lang = l.id_lang')
