@@ -32,8 +32,8 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_1_10_8($module)
 {
-    $module->registerhook('actionObjectStockAddAfter');
-    $module->registerhook('actionObjectStockUpdateAfter');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectStockAddAfter',
+        'actionObjectStockUpdateAfter',
+    ]);
 }

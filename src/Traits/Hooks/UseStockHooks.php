@@ -42,22 +42,7 @@ trait UseStockHooks
      */
     public function hookActionObjectStockAvailableAddAfter($parameters)
     {
-        /** @var SynchronizationService $synchronizationService * */
-        $synchronizationService = $this->getService(Config::SYNC_SERVICE_NAME);
-
-        /** @var \StockAvailable $stockAvailable */
-        $stockAvailable = $parameters['object'];
-
-        if (isset($stockAvailable->id)) {
-            $synchronizationService->sendLiveSync(Config::COLLECTION_STOCKS, Config::INCREMENTAL_TYPE_UPSERT);
-            $synchronizationService->insertContentIntoIncremental(
-                [Config::COLLECTION_STOCKS => $stockAvailable->id],
-                Config::INCREMENTAL_TYPE_UPSERT,
-                date(Config::MYSQL_DATE_FORMAT),
-                $this->shopId,
-                true
-            );
-        }
+        $this->recordStockChange($parameters);
     }
 
     /**
@@ -67,21 +52,46 @@ trait UseStockHooks
      */
     public function hookActionObjectStockAvailableUpdateAfter($parameters)
     {
+        $this->recordStockChange($parameters);
+    }
+
+    /**
+     * A product carries its quantity, and a stock change (an order, a stock edit) does not save the product:
+     * the product hooks do not run. The stock change is therefore recorded for the product too.
+     *
+     * @param array<mixed> $parameters
+     *
+     * @return void
+     */
+    private function recordStockChange($parameters)
+    {
         /** @var SynchronizationService $synchronizationService * */
         $synchronizationService = $this->getService(Config::SYNC_SERVICE_NAME);
 
         /** @var \StockAvailable $stockAvailable */
         $stockAvailable = $parameters['object'];
 
-        if (isset($stockAvailable->id)) {
-            $synchronizationService->sendLiveSync(Config::COLLECTION_STOCKS, Config::INCREMENTAL_TYPE_UPSERT);
-            $synchronizationService->insertContentIntoIncremental(
-                [Config::COLLECTION_STOCKS => $stockAvailable->id],
-                Config::INCREMENTAL_TYPE_UPSERT,
-                date(Config::MYSQL_DATE_FORMAT),
-                $this->shopId,
-                true
-            );
+        if (!isset($stockAvailable->id)) {
+            return;
         }
+
+        $contents = [Config::COLLECTION_STOCKS => $stockAvailable->id];
+
+        if (!empty($stockAvailable->id_product)) {
+            // unique product id, as sent in the products collection. The row of a product that has combinations
+            // (attribute 0) matches no unique product and is dropped at sync time.
+            $contents[Config::COLLECTION_PRODUCTS] = [
+                (int) $stockAvailable->id_product . '-' . (int) $stockAvailable->id_product_attribute,
+            ];
+        }
+
+        $synchronizationService->sendLiveSync(array_keys($contents), Config::INCREMENTAL_TYPE_UPSERT);
+        $synchronizationService->insertContentIntoIncremental(
+            $contents,
+            Config::INCREMENTAL_TYPE_UPSERT,
+            date(Config::MYSQL_DATE_FORMAT),
+            $this->shopId,
+            true
+        );
     }
 }

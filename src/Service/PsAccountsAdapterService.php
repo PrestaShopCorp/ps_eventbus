@@ -133,6 +133,11 @@ class PsAccountsAdapterService
             return '';
         }
 
+        // A shop not linked to PrestaShop Accounts has no token: a normal state, not an error to report
+        if (!$this->getShopUuid()) {
+            return '';
+        }
+
         try {
             if (version_compare($this->psAccountModule->version, '7.1.1', '>=')) {
                 return $this->getAccountService()->getShopToken();

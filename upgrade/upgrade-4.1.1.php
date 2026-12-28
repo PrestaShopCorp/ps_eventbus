@@ -36,9 +36,11 @@ function upgrade_module_4_1_1()
         'eventbus_live_sync' => 'last_change_at',
     ];
 
+    $results = [];
+
     foreach ($tables as $table => $column) {
         // a zero date cannot be compared with a literal in strict mode, hence YEAR()
-        $db->execute(
+        $results[] = $db->execute(
             'UPDATE `' . _DB_PREFIX_ . $table . '`
               SET `' . $column . '` = NOW()
               WHERE `' . $column . '` IS NULL
@@ -46,12 +48,12 @@ function upgrade_module_4_1_1()
         );
     }
 
-    $db->execute(
+    $results[] = $db->execute(
         'UPDATE `' . _DB_PREFIX_ . 'eventbus_type_sync`
             SET `last_seek_key` = NULL
           WHERE `type` = "cart_products"
             AND `full_sync_finished` = 0'
     );
 
-    return true;
+    return !in_array(false, $results, true);
 }

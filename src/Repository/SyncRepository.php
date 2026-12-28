@@ -65,6 +65,30 @@ class SyncRepository extends AbstractRepository
     }
 
     /**
+     * Restarts the full sync of a type for every language of the current shop.
+     *
+     * @param string $type
+     * @param string $date
+     *
+     * @return bool
+     */
+    public function resetFullSyncByType($type, $date)
+    {
+        return $this->db->update(
+            self::TYPE_SYNC_TABLE_NAME,
+            [
+                'last_seek_key' => null,
+                'full_sync_finished' => 0,
+                'last_sync_date' => pSQL(DateHelper::toMySqlDateTime($date)),
+            ],
+            'type = "' . pSQL((string) $type) . '"
+            AND id_shop = ' . parent::getShopContext()->id,
+            0,
+            true
+        );
+    }
+
+    /**
      * Returns the last emitted seek key for the (type, lang, shop) cursor,
      * or null when full sync has not started or no row was emitted yet.
      *

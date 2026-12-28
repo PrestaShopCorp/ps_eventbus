@@ -32,9 +32,9 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_2_1_0($module)
 {
-    $module->registerhook('actionObjectImageAddAfter');
-    $module->registerhook('actionObjectImageDeleteAfter');
-    $module->registerhook('actionObjectImageUpdateAfter');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectImageAddAfter',
+        'actionObjectImageDeleteAfter',
+        'actionObjectImageUpdateAfter',
+    ]);
 }

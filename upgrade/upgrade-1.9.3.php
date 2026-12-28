@@ -34,8 +34,8 @@ if (!defined('_PS_VERSION_')) {
  */
 function upgrade_module_1_9_3($module)
 {
-    $module->registerhook('actionObjectCurrencyAddAfter');
-    $module->registerhook('actionObjectCurrencyUpdateAfter');
-
-    return true;
+    return (bool) $module->registerHook([
+        'actionObjectCurrencyAddAfter',
+        'actionObjectCurrencyUpdateAfter',
+    ]);
 }

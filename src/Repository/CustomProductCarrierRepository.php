@@ -105,6 +105,7 @@ class CustomProductCarrierRepository extends AbstractRepository implements Repos
         $this->generateFullQuery($langIso, true);
 
         $this->query
+            ->where('pc.id_product IN(' . $this->getCompositeIdsFirstComponents($contentIds) . ')')
             ->where("CONCAT(pc.id_product, '-', IFNULL(pc.id_carrier_reference, 0)) IN('" . implode("','", array_map('strval', $contentIds ?: [-1])) . "')")
             ->limit($limit)
         ;
