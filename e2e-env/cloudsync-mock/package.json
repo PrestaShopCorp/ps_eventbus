@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "express": "^4.19.2",
-    "ws": "^8.17.0",
+    "ws": "^8.23.0",
     "multer": "^2.3.0"
   },
   "devDependencies": {
