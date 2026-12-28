@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /e2e
+      - /e2e-env/cloudsync-mock
+    schedule:
+      interval: monthly
+    # 0 disables version updates only, security updates still open PRs
+    open-pull-requests-limit: 0
+    groups:
+      e2e-security:
+        applies-to: security-updates
+        patterns: ["*"]
