@@ -48,11 +48,16 @@ class OrderStatusHistoryRepository extends AbstractRepository implements Reposit
 
         $this->generateMinimalQuery(self::TABLE_NAME, 'oh');
 
+        $this->joinOrdersOfCurrentShop('oh.id_order', $withSelecParameters);
+
+        // on a page, the order states are looked up for each row: starting from them, or joining them
+        // through a buffer, sorts the whole history
+        $join = ($withSelecParameters ? 'STRAIGHT_JOIN' : 'INNER JOIN') . ' `' . _DB_PREFIX_;
+        $lookup = $withSelecParameters ? ' FORCE INDEX (PRIMARY)' : '';
+
         $this->query
-            // only the orders of the current shop
-            ->innerJoin('orders', 'o', 'o.id_order = oh.id_order AND o.id_shop = ' . (int) parent::getShopContext()->id)
-            ->innerJoin('order_state', 'os', 'os.id_order_state = oh.id_order_State')
-            ->innerJoin('order_state_lang', 'osl', 'osl.id_order_state = os.id_order_State AND osl.id_lang = ' . (int) $langId)
+            ->join($join . 'order_state` os' . $lookup . ' ON os.id_order_state = oh.id_order_State')
+            ->join($join . 'order_state_lang` osl' . $lookup . ' ON osl.id_order_state = os.id_order_State AND osl.id_lang = ' . (int) $langId)
         ;
 
         if ($withSelecParameters) {

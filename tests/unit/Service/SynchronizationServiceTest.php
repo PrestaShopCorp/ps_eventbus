@@ -59,6 +59,41 @@ class SynchronizationServiceTest extends TestCase
     }
 
     /**
+     * @dataProvider remainingObjectsProvider
+     *
+     * @param int|null $storedRemainingObjects
+     * @param int $sentObjects
+     * @param int|null $expected
+     */
+    public function testEstimatesTheRemainingObjectsFromTheStoredCount($storedRemainingObjects, $sentObjects, $expected)
+    {
+        $service = new SynchronizationService(
+            $this->createMock(CloudSyncClient::class),
+            $this->createMock(SyncRepository::class),
+            $this->createMock(IncrementalSyncRepository::class),
+            $this->createMock(LiveSyncRepository::class),
+            $this->createMock(LanguagesService::class),
+            $this->createMock(ErrorHandler::class)
+        );
+
+        $this->assertSame($expected, $service->estimateRemainingObjects($storedRemainingObjects, $sentObjects));
+    }
+
+    /**
+     * @return array<string, array<int, int|null>>
+     */
+    public static function remainingObjectsProvider()
+    {
+        return [
+            'never counted: count' => [null, 50, null],
+            'page in the middle: subtract' => [500, 50, 450],
+            'last page by the estimate: count to confirm' => [50, 50, null],
+            'more sent than estimated: count to confirm' => [30, 50, null],
+            'empty page: count to confirm' => [500, 0, null],
+        ];
+    }
+
+    /**
      * @param int $outboxSize
      *
      * @return IncrementalSyncRepository&\PHPUnit\Framework\MockObject\MockObject
